@@ -357,8 +357,16 @@ export async function loadDemoAction() {
     if (process.env.VERCEL_ENV === "production") {
       throw new AppError("PRODUCTION", "Los datos de prueba no se cargan en la app real.");
     }
-    const summary = await loadDemo();
-    refresh();
-    return summary;
+    try {
+      const summary = await loadDemo();
+      refresh();
+      return summary;
+    } catch (err) {
+      refresh();
+      if (err instanceof AppError) throw err;
+      // Sólo en versiones de prueba y sólo para el admin: se muestra el error real para poder arreglarlo.
+      console.error(err);
+      throw new AppError("DEMO_FAILED", `No se pudieron cargar los datos de prueba: ${err instanceof Error ? err.message : String(err)}`);
+    }
   });
 }

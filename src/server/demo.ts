@@ -11,7 +11,7 @@ import bcrypt from "bcryptjs";
 import { and, asc, eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { db } from "@/db/client";
-import { matches, people, rounds, tournaments } from "@/db/schema";
+import { matches, people, rounds, stickers, tournaments } from "@/db/schema";
 import { createRng } from "@/domain/draw";
 import * as play from "./play";
 import { createSticker } from "./stickers";
@@ -109,27 +109,38 @@ async function decidePending(adminId: number, roundId: number) {
 export async function loadDemo(): Promise<string> {
   const [admin] = await db.select().from(people).where(eq(people.role, "admin")).limit(1);
   if (!admin) throw new Error("Primero tiene que existir el admin");
+  // Las ediciones son lo último que se crea: si ya hay alguna, no se toca nada.
   const [{ n: existing }] = await db.select({ n: sql<number>`count(*)::int` }).from(tournaments);
-  const [titi] = await db.select({ id: people.id }).from(people).where(eq(people.username, "titi")).limit(1);
-  if (existing > 0 || titi) {
-    return "Ya hay datos (ediciones o integrantes de prueba): no se cargan los de ejemplo.";
-  }
+  if (existing > 0) return "Ya hay ediciones cargadas: no se cargan los datos de ejemplo.";
 
-  // Integrantes (contraseña "demo").
+  // Integrantes (contraseña "demo"). Se puede retomar: los que ya existen se saltean.
   const hash = await bcrypt.hash("demo", 10);
-  await db.insert(people).values(
-    PEOPLE.map((name, i) => ({ displayName: name, username: name.toLowerCase(), passwordHash: hash, avatarColor: PEOPLE_COLORS[i % PEOPLE_COLORS.length] })),
-  );
+  await db
+    .insert(people)
+    .values(
+      PEOPLE.map((name, i) => ({ displayName: name, username: name.toLowerCase(), passwordHash: hash, avatarColor: PEOPLE_COLORS[i % PEOPLE_COLORS.length] })),
+    )
+    .onConflictDoNothing();
   const voterIds = (await db.select({ id: people.id }).from(people).where(eq(people.active, true))).map((p) => p.id);
   const friends = voterIds.filter((id) => id !== admin.id);
 
-  // Stickers.
+  // Stickers. También se retoma: los que ya están (por nombre) se reutilizan.
+  const already = new Map((await db.select({ id: stickers.id, name: stickers.name }).from(stickers)).map((s) => [s.name, s.id]));
   const stickerIds: number[] = [];
   for (const [i, name] of STICKERS.entries()) {
-    const s = await createSticker({ name, file: await stickerFile(name, STICKER_COLORS[i % STICKER_COLORS.length]) });
-    stickerIds.push(s.id);
+    const found = already.get(name);
+    if (found) {
+      stickerIds.push(found);
+      continue;
+    }
+    try {
+      const s = await createSticker({ name, file: await stickerFile(name, STICKER_COLORS[i % STICKER_COLORS.length]) });
+      stickerIds.push(s.id);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(`No pude guardar la imagen del sticker "${name}": ${detail}`);
+    }
   }
-
 
   // 2024: edición anterior con foto.
   await tour.createHistoricalTournament(admin.id, {
