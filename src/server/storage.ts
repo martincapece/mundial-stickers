@@ -5,14 +5,16 @@ import path from "node:path";
 
 /**
  * Almacenamiento de imágenes:
- * - Con BLOB_READ_WRITE_TOKEN (Vercel Blob conectado) → Vercel Blob, servido por CDN.
+ * - Con Vercel Blob conectado → Vercel Blob, servido por CDN. Puede venir como
+ *   BLOB_READ_WRITE_TOKEN (forma clásica) o como BLOB_STORE_ID, que se autentica con el
+ *   token OIDC que Vercel le da a cada deploy (forma nueva).
  * - Sin token (desarrollo local) → carpeta .uploads, servida por /api/files/...
  */
 const LOCAL_DIR = path.join(process.cwd(), ".uploads");
 const LOCAL_PREFIX = "/api/files/";
 
 export function usingBlob() {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 }
 
 export async function saveFile(key: string, data: Buffer, contentType: string): Promise<string> {
@@ -26,7 +28,7 @@ export async function saveFile(key: string, data: Buffer, contentType: string): 
     return blob.url;
   }
   if (process.env.VERCEL) {
-    throw new Error("Falta conectar Vercel Blob (BLOB_READ_WRITE_TOKEN) para guardar imágenes");
+    throw new Error("Falta conectar Vercel Blob al proyecto (no hay BLOB_STORE_ID ni BLOB_READ_WRITE_TOKEN) para guardar imágenes");
   }
   const file = localPathFor(key);
   await mkdir(path.dirname(file), { recursive: true });

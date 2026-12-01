@@ -34,7 +34,7 @@ async function main() {
   if (env === "production") return;
 
   if (env === "preview") {
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
       console.warn("· Sin Blob en Preview: no se cargan los datos de prueba (hacen falta para las imágenes).");
       return;
     }

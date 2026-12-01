@@ -25,7 +25,7 @@ El torneo anual de stickers del grupo PDM: el admin arma cada edición (stickers
 
 Next.js 16 (App Router, Server Actions) · Tailwind CSS 4 · Drizzle ORM · Postgres en **Neon** · **Vercel Blob** para las imágenes · sharp · sesiones con cookie firmada (`jose`) · Vitest.
 
-Para desarrollar no hace falta nada externo: con `DATABASE_URL="pglite:./.pglite"` usa un Postgres embebido, y sin `BLOB_READ_WRITE_TOKEN` las imágenes se guardan en la carpeta `.uploads`.
+Para desarrollar no hace falta nada externo: con `DATABASE_URL="pglite:./.pglite"` usa un Postgres embebido, y sin Vercel Blob las imágenes se guardan en la carpeta `.uploads`.
 
 ## Correr en local
 
@@ -49,7 +49,7 @@ En las **versiones de prueba de Vercel** (Preview) esos mismos datos se cargan s
 1. En [vercel.com](https://vercel.com) → **Add New → Project** → importá el repo `mundial-stickers`.
 2. En el proyecto → pestaña **Storage**:
    - **Create Database → Neon** (marcá Production y Preview). Agrega `DATABASE_URL` y `DATABASE_URL_UNPOOLED`.
-   - **Create → Blob** y conectalo al proyecto. Agrega `BLOB_READ_WRITE_TOKEN`.
+   - **Create → Blob** (público) y conectalo al proyecto en Production y Preview. Agrega `BLOB_STORE_ID` (o `BLOB_READ_WRITE_TOKEN` en proyectos más viejos).
 3. En **Settings → Environment Variables** agregá:
    - `SESSION_SECRET`: un string largo y aleatorio (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`).
    - `ADMIN_USERNAME`, `ADMIN_NAME`, `ADMIN_PASSWORD`: tu usuario admin.
