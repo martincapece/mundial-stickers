@@ -27,8 +27,15 @@ import {
  *   qué ve un votante, conteos ocultos) se aplican en cada pedido, fuera de la caché.
  * - `revalidate` es una red de seguridad por si algún cambio no pasara por una acción.
  */
-export const DATA_TAG = "datos";
-export const PEOPLE_TAG = "personas";
+/*
+ * La Data Cache de Vercel sobrevive entre deploys y la comparten todos los entornos
+ * (producción y versiones de prueba), cada uno con su propia base. Por eso las claves y
+ * etiquetas llevan el id del deploy: cada versión arranca con su caché y nunca lee
+ * datos de otra base, ni datos viejos de antes de un seed.
+ */
+const SCOPE = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || "local";
+export const DATA_TAG = `datos:${SCOPE}`;
+export const PEOPLE_TAG = `personas:${SCOPE}`;
 const SAFETY_SECONDS = 600;
 
 /** La caché guarda JSON: las fechas vuelven como texto. Las campos `...At` se convierten de nuevo a Date. */
@@ -46,7 +53,7 @@ function revive<T>(value: T): T {
 }
 
 function cached<A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string, tags: string[]) {
-  const c = unstable_cache(fn, [key], { tags, revalidate: SAFETY_SECONDS });
+  const c = unstable_cache(fn, [SCOPE, key], { tags, revalidate: SAFETY_SECONDS });
   return async (...args: A): Promise<R> => revive(await c(...args));
 }
 
