@@ -1,239 +1,337 @@
 import type { CSSProperties, ReactNode } from "react";
 import { shortRoundName, splitHalves } from "@/domain/bracket";
-import type { EntryView, MatchView, RoundView, TournamentView } from "@/server/queries";
+import type { EntryView, MatchView, TournamentView } from "@/server/queries";
 
 /*
- * Bracket "póster": dos mitades que se juntan en la final, como el de Canva.
+ * Bracket "póster", como los de Canva: dos mitades que se juntan en el campeón.
+ * - La primera columna es la presentación: el sticker y su nombre.
+ * - De ahí en adelante sólo va la imagen del que pasa (el nombre ya se leyó al principio),
+ *   cada vez un poco más grande, hasta el campeón en el centro.
+ * - Los que quedan afuera se ven apagados; las líneas del cruce que se está votando, en verde.
  * Usa sólo estilos en línea y flexbox para que el MISMO componente sirva en la web
  * y en la imagen exportable (next/og, que no entiende Tailwind ni CSS grid).
- * Los colores llegan en una paleta: en la web son variables CSS (siguen el modo
- * claro/oscuro); en la imagen, colores fijos del modo claro.
  */
-
-export const POSTER = {
-  boxW: 178,
-  rowH: 30,
-  unitH: 80,
-  connW: 18,
-  finalW: 210,
-  headerH: 140,
-  footerH: 50,
-  pad: 28,
-};
 
 export type PosterPalette = {
   bg: string;
   surface: string;
-  tile: string;
   line: string;
   connector: string;
   ink: string;
   muted: string;
   accent: string;
+  onAccent: string;
   trophy: string;
+  /** Borde blanco troquelado alrededor del sticker (sólo en la web). */
+  stickerFilter?: string;
 };
 
-/** Para la web: sigue el modo claro u oscuro del celular. */
+/** Para la web: sigue el modo claro u oscuro. */
 export const WEB_PALETTE: PosterPalette = {
   bg: "var(--color-bg)",
   surface: "var(--color-surface)",
-  tile: "var(--color-surface-2)",
   line: "var(--color-line)",
-  connector: "color-mix(in srgb, var(--color-faint) 55%, transparent)",
+  connector: "color-mix(in srgb, var(--color-faint) 60%, transparent)",
   ink: "var(--color-ink)",
   muted: "var(--color-muted)",
   accent: "var(--color-accent)",
+  onAccent: "var(--color-on-accent)",
   trophy: "var(--color-trophy)",
+  stickerFilter:
+    "drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 4px 6px rgb(19 32 59 / 0.2))",
 };
 
 /** Para la imagen que se comparte: siempre en claro. */
 export const IMAGE_PALETTE: PosterPalette = {
-  bg: "#f5f6f8",
+  bg: "#eef2f7",
   surface: "#ffffff",
-  tile: "#eef0f3",
-  line: "#e4e6eb",
-  connector: "#c9cdd5",
-  ink: "#16181d",
-  muted: "#6b7080",
-  accent: "#12a150",
+  line: "#dbe2ec",
+  connector: "#a9b3c6",
+  ink: "#13203b",
+  muted: "#5f6b85",
+  accent: "#10a35b",
+  onAccent: "#ffffff",
   trophy: "#b7860b",
+};
+
+/** Medidas fijas del póster. */
+const G = {
+  leafH: 70, // alto de cada sticker de la primera ronda
+  leafImg: 58,
+  labelW: 150,
+  connW: 26,
+  centerW: 250,
+  championImg: 150,
+  headerH: 120,
+  footerH: 44,
+  labelH: 26,
+  pad: 32,
+  minBodyH: 420,
 };
 
 type Img = (e: EntryView) => string | null;
 type Wrap = (m: MatchView, node: ReactNode) => ReactNode;
 
+type Slot = { entry: EntryView | null; votes: number | null; lost: boolean; won: boolean };
+type Pair = { match: MatchView; a: Slot; b: Slot };
+/** Una columna de una mitad: los que juegan esa ronda. */
+type Col = { label: string; pairs: Pair[]; final: boolean };
+
 const flex = (s: CSSProperties = {}): CSSProperties => ({ display: "flex", ...s });
 
-function EntryRow({
-  entry,
-  count,
-  state,
-  img,
-  p,
-}: {
-  entry: EntryView | null;
-  count: number | null;
-  state: "win" | "lose" | "none";
-  img: Img;
-  p: PosterPalette;
-}) {
-  const src = entry ? img(entry) : null;
-  return (
-    <div
-      style={flex({
-        height: POSTER.rowH,
-        alignItems: "center",
-        gap: 6,
-        padding: "0 7px",
-        opacity: state === "lose" ? 0.45 : 1,
-      })}
-    >
-      <div
-        style={flex({
-          width: 22,
-          height: 22,
-          borderRadius: 6,
-          background: p.tile,
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
-          flexShrink: 0,
-        })}
-      >
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} width={22} height={22} alt="" style={{ objectFit: "contain", width: 22, height: 22 }} />
-        ) : null}
-      </div>
-      <div
-        style={flex({
-          flexGrow: 1,
-          fontSize: 12,
-          fontWeight: state === "win" ? 700 : 500,
-          color: entry ? p.ink : p.muted,
-          overflow: "hidden",
-          whiteSpace: "nowrap",
-          textOverflow: "ellipsis",
-        })}
-      >
-        {entry ? entry.name : "A definir"}
-      </div>
-      {count !== null && (
-        <div style={flex({ fontSize: 12, fontWeight: 700, color: state === "win" ? p.accent : p.muted })}>{count}</div>
-      )}
-    </div>
-  );
-}
-
-function MatchBox({ m, img, wrap, p, width = POSTER.boxW }: { m: MatchView; img: Img; wrap?: Wrap; p: PosterPalette; width?: number }) {
-  const winA = m.winnerId !== null && m.winnerId === m.a?.id;
-  const winB = m.winnerId !== null && m.winnerId === m.b?.id;
+function slot(m: MatchView, side: "a" | "b"): Slot {
+  const entry = m[side];
   const decided = m.winnerId !== null;
-  const open = m.status === "open";
-  const box = (
-    <div
-      style={flex({
-        flexDirection: "column",
-        width,
-        borderRadius: 10,
-        background: p.surface,
-        border: `1.5px solid ${open ? p.accent : p.line}`,
-        overflow: "hidden",
-      })}
-    >
-      {/* Sin fragmentos: next/og los aplana mal dentro de un flex en columna. */}
-      <EntryRow
-        entry={m.isBye ? (m.a ?? m.b) : m.a}
-        count={m.isBye ? null : m.votesA}
-        state={m.isBye ? "win" : decided ? (winA ? "win" : "lose") : "none"}
-        img={img}
-        p={p}
-      />
-      <div style={flex({ height: 1, background: p.line })} />
-      {m.isBye ? (
-        <div style={flex({ height: POSTER.rowH, alignItems: "center", padding: "0 10px", fontSize: 11, color: p.muted })}>Pasa directo</div>
-      ) : (
-        <EntryRow entry={m.b} count={m.votesB} state={decided ? (winB ? "win" : "lose") : "none"} img={img} p={p} />
-      )}
-    </div>
-  );
-  return wrap ? wrap(m, box) : box;
+  return {
+    entry,
+    votes: m.isBye ? null : side === "a" ? m.votesA : m.votesB,
+    won: !!entry && decided && m.winnerId === entry.id,
+    lost: !!entry && decided && m.winnerId !== entry.id,
+  };
 }
 
-/** Columna de cruces repartidos en la altura total (los centros quedan alineados con el árbol). */
-function Column({ items, height, img, wrap, label, p }: { items: MatchView[]; height: number; img: Img; wrap?: Wrap; label: string; p: PosterPalette }) {
-  return (
-    <div style={flex({ flexDirection: "column", alignItems: "center" })}>
-      <div style={flex({ height: 22, fontSize: 12, fontWeight: 500, color: p.muted, alignItems: "center" })}>{label}</div>
-      <div style={flex({ flexDirection: "column", height, width: POSTER.boxW })}>
-        {items.map((m) => (
-          <div key={m.id} style={flex({ height: height / items.length, alignItems: "center", justifyContent: "center" })}>
-            <MatchBox m={m} img={img} wrap={wrap} p={p} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+/** Arma las columnas de cada mitad (de afuera hacia el centro). */
+function sides(view: TournamentView) {
+  const rounds = view.mainRounds;
+  const left: Col[] = [];
+  const right: Col[] = [];
+  rounds.forEach((r, i) => {
+    const label = shortRoundName(r.name);
+    if (i === rounds.length - 1) {
+      const m = r.matches[0];
+      if (!m) return;
+      // La final: cada finalista queda en su mitad, pegado al campeón.
+      left.push({ label, pairs: [{ match: m, a: slot(m, "a"), b: slot(m, "a") }], final: true });
+      right.push({ label, pairs: [{ match: m, a: slot(m, "b"), b: slot(m, "b") }], final: true });
+      return;
+    }
+    const h = splitHalves(r.matches);
+    const toPairs = (ms: MatchView[]) => ms.map((m) => ({ match: m, a: slot(m, "a"), b: slot(m, "b") }));
+    left.push({ label, pairs: toPairs(h.left), final: false });
+    right.push({ label, pairs: toPairs(h.right), final: false });
+  });
+  return { left, right };
 }
 
-/** Conectores entre una columna de N cruces y la siguiente de N/2. */
-function Connector({ pairs, height, mirror, p }: { pairs: number; height: number; mirror: boolean; p: PosterPalette }) {
-  const side = mirror ? "borderLeft" : "borderRight";
-  const stroke = `1.5px solid ${p.connector}`;
-  return (
-    <div style={flex({ flexDirection: "column", paddingTop: 22 })}>
-      <div style={flex({ flexDirection: "column", height, width: POSTER.connW })}>
-        {Array.from({ length: pairs }, (_, i) => (
-          <div key={i} style={flex({ height: height / pairs, position: "relative" })}>
-            <div
-              style={{
-                position: "absolute",
-                top: "25%",
-                bottom: "25%",
-                [mirror ? "right" : "left"]: 0,
-                width: POSTER.connW / 2,
-                borderTop: stroke,
-                borderBottom: stroke,
-                [side]: stroke,
-                display: "flex",
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                top: "50%",
-                [mirror ? "left" : "right"]: 0,
-                width: POSTER.connW / 2,
-                borderTop: stroke,
-                display: "flex",
-              }}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+/** Cuántos lugares tiene cada columna de una mitad (la final tiene uno solo). */
+const slotsIn = (c: Col) => (c.final ? 1 : c.pairs.length * 2);
 
-function Stub({ height, p }: { height: number; p: PosterPalette }) {
-  return (
-    <div style={flex({ flexDirection: "column", paddingTop: 22 })}>
-      <div style={flex({ height, width: POSTER.connW, alignItems: "center" })}>
-        <div style={flex({ width: POSTER.connW, borderTop: `1.5px solid ${p.connector}` })} />
-      </div>
-    </div>
-  );
+function geometry(view: TournamentView) {
+  const { left } = sides(view);
+  const leaves = left[0] ? slotsIn(left[0]) : 1;
+  const bodyH = Math.max(leaves * G.leafH, G.minBodyH);
+  // Cada ronda tiene la mitad de lugares, así que el sticker puede crecer un poco.
+  const imgs = left.map((c, j) => {
+    if (j === 0) return G.leafImg;
+    const space = bodyH / slotsIn(c);
+    return Math.round(Math.min(space * 0.72, (c.final ? 118 : 72 + 12 * j))); // tope por ronda
+  });
+  const colW = imgs.map((s, j) => (j === 0 ? s + 6 + G.labelW : s + 10));
+  const side = colW.reduce((a, w) => a + w, 0) + left.length * G.connW;
+  const width = G.pad * 2 + side * 2 + G.centerW;
+  const height = G.headerH + G.labelH + bodyH + G.footerH + G.pad;
+  return { bodyH, imgs, colW, width, height };
 }
 
 export function posterSize(view: TournamentView) {
-  const rounds = view.mainRounds;
-  const first = rounds[0]?.matches.length ?? 1;
-  const halfMatches = Math.max(1, first / 2);
-  // El centro (campeón + final + 3.er puesto) necesita un mínimo de alto.
-  const height = Math.max(halfMatches * POSTER.unitH, view.thirdPlace ? 470 : 380);
-  const sideCols = Math.max(0, rounds.length - 1);
-  const width = POSTER.pad * 2 + sideCols * 2 * (POSTER.boxW + POSTER.connW) + POSTER.finalW + 2 * POSTER.connW;
-  return { width, height: height + POSTER.headerH + POSTER.footerH + 40, bodyH: height };
+  const { width, height } = geometry(view);
+  return { width, height };
+}
+
+function Sticker({ entry, size, img, p, dim }: { entry: EntryView | null; size: number; img: Img; p: PosterPalette; dim?: boolean }) {
+  const src = entry ? img(entry) : null;
+  if (!src) {
+    // Lugar a definir: un círculo punteado, chico, para que se entienda que falta.
+    const d = Math.round(size * 0.55);
+    return (
+      <div style={flex({ width: size, height: size, alignItems: "center", justifyContent: "center", flexShrink: 0 })}>
+        <div style={flex({ width: d, height: d, borderRadius: d, border: `1.5px dashed ${p.connector}` })} />
+      </div>
+    );
+  }
+  return (
+    <div style={flex({ width: size, height: size, alignItems: "center", justifyContent: "center", flexShrink: 0, opacity: dim ? 0.32 : 1 })}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        width={size}
+        height={size}
+        alt={entry?.name ?? ""}
+        style={{ objectFit: "contain", width: size, height: size, ...(p.stickerFilter ? { filter: p.stickerFilter } : {}) }}
+      />
+    </div>
+  );
+}
+
+/** Votos de ese sticker en su cruce (sólo cuando se pueden ver). */
+function Votes({ s, p, style }: { s: Slot; p: PosterPalette; style?: CSSProperties }) {
+  if (s.votes === null || !s.entry) return null;
+  return (
+    <div
+      style={flex({
+        minWidth: 22,
+        height: 22,
+        padding: "0 6px",
+        borderRadius: 11,
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: 12,
+        fontWeight: 800,
+        background: s.won ? p.accent : p.surface,
+        color: s.won ? p.onAccent : p.muted,
+        border: s.won ? "none" : `1px solid ${p.line}`,
+        ...style,
+      })}
+    >
+      {String(s.votes)}
+    </div>
+  );
+}
+
+/** Primera ronda: el sticker y su nombre. */
+function Leaf({ s, h, mirror, img, p }: { s: Slot; h: number; mirror: boolean; img: Img; p: PosterPalette }) {
+  const name = s.entry ? s.entry.name : "Pasa directo";
+  return (
+    <div style={flex({ height: h, alignItems: "center", flexDirection: mirror ? "row-reverse" : "row", gap: 6, opacity: s.lost ? 0.42 : 1 })}>
+      {s.entry ? <Sticker entry={s.entry} size={G.leafImg} img={img} p={p} /> : <div style={flex({ width: G.leafImg })} />}
+      <div
+        style={flex({
+          width: G.labelW,
+          minHeight: 34,
+          padding: "6px 10px",
+          borderRadius: 10,
+          alignItems: "center",
+          gap: 6,
+          flexDirection: mirror ? "row-reverse" : "row",
+          background: s.entry ? p.surface : "transparent",
+          border: s.entry ? `1px solid ${p.line}` : `1px dashed ${p.line}`,
+        })}
+      >
+        <div
+          style={flex({
+            flexGrow: 1,
+            flexShrink: 1,
+            fontSize: 13,
+            lineHeight: 1.15,
+            fontWeight: 700,
+            color: s.entry ? p.ink : p.muted,
+            justifyContent: mirror ? "flex-end" : "flex-start",
+            textAlign: mirror ? "right" : "left",
+            overflow: "hidden",
+            maxHeight: 31,
+          })}
+        >
+          {name}
+        </div>
+        <Votes s={s} p={p} style={{ flexShrink: 0 }} />
+      </div>
+    </div>
+  );
+}
+
+/** Rondas siguientes: sólo la imagen, con los votos chiquitos al costado. */
+function Node({ s, h, size, mirror, img, p }: { s: Slot; h: number; size: number; mirror: boolean; img: Img; p: PosterPalette }) {
+  return (
+    <div style={flex({ height: h, alignItems: "center", justifyContent: "center", position: "relative" })}>
+      <Sticker entry={s.entry} size={size} img={img} p={p} dim={s.lost} />
+      {s.votes !== null && s.entry && (
+        <div style={flex({ position: "absolute", bottom: Math.max(2, (h - size) / 2 - 4), [mirror ? "left" : "right"]: -6 })}>
+          <Votes s={s} p={p} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Column({
+  col,
+  j,
+  geo,
+  mirror,
+  img,
+  wrap,
+  p,
+}: {
+  col: Col;
+  j: number;
+  geo: ReturnType<typeof geometry>;
+  mirror: boolean;
+  img: Img;
+  wrap?: Wrap;
+  p: PosterPalette;
+}) {
+  const { bodyH, imgs, colW } = geo;
+  const pairH = col.final ? bodyH : bodyH / col.pairs.length;
+  const slotH = col.final ? bodyH : pairH / 2;
+  const align = j === 0 ? (mirror ? "flex-start" : "flex-end") : "center";
+  const one = (s: Slot) =>
+    j === 0 ? <Leaf s={s} h={slotH} mirror={mirror} img={img} p={p} /> : <Node s={s} h={slotH} size={imgs[j]} mirror={mirror} img={img} p={p} />;
+  return (
+    <div style={flex({ flexDirection: "column", width: colW[j] })}>
+      <div style={flex({ height: G.labelH, alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: p.muted })}>
+        {col.label}
+      </div>
+      <div style={flex({ flexDirection: "column", height: bodyH })}>
+        {col.pairs.map((pair) => {
+          const node = (
+            <div style={flex({ flexDirection: "column", height: pairH, width: colW[j], alignItems: align })}>
+              {one(pair.a)}
+              {!col.final && one(pair.b)}
+            </div>
+          );
+          const linkable = wrap && !pair.match.isBye && (pair.match.a || pair.match.b);
+          return (
+            <div key={pair.match.id} style={flex({ height: pairH })}>
+              {linkable ? wrap(pair.match, node) : node}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Líneas que juntan cada par de una columna con el que pasa en la siguiente. */
+function Connector({ col, bodyH, mirror, p }: { col: Col; bodyH: number; mirror: boolean; p: PosterPalette }) {
+  const n = col.pairs.length;
+  return (
+    <div style={flex({ flexDirection: "column", paddingTop: G.labelH })}>
+      <div style={flex({ flexDirection: "column", height: bodyH, width: G.connW })}>
+        {col.pairs.map((pair) => {
+          const stroke = `${pair.match.status === "open" ? 2.5 : 1.5}px solid ${pair.match.status === "open" ? p.accent : p.connector}`;
+          return (
+            <div key={pair.match.id} style={flex({ height: bodyH / n, position: "relative" })}>
+              <div
+                style={{
+                  display: "flex",
+                  position: "absolute",
+                  top: "25%",
+                  bottom: "25%",
+                  [mirror ? "right" : "left"]: 0,
+                  width: G.connW / 2,
+                  borderTop: stroke,
+                  borderBottom: stroke,
+                  [mirror ? "borderLeft" : "borderRight"]: stroke,
+                }}
+              />
+              <div style={{ display: "flex", position: "absolute", top: "50%", [mirror ? "left" : "right"]: 0, width: G.connW / 2, borderTop: stroke }} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Del finalista al campeón: una línea recta. */
+function Stub({ bodyH, open, p }: { bodyH: number; open: boolean; p: PosterPalette }) {
+  return (
+    <div style={flex({ flexDirection: "column", paddingTop: G.labelH })}>
+      <div style={flex({ height: bodyH, width: G.connW, alignItems: "center" })}>
+        <div style={flex({ width: G.connW, borderTop: `${open ? 2.5 : 1.5}px solid ${open ? p.accent : p.connector}` })} />
+      </div>
+    </div>
+  );
 }
 
 export function BracketPoster({
@@ -251,94 +349,95 @@ export function BracketPoster({
 }) {
   const p = palette;
   const t = view.tournament;
-  const rounds = view.mainRounds;
-  const { width, bodyH } = posterSize(view);
-  const finalRound: RoundView | undefined = rounds[rounds.length - 1];
-  const sideRounds = rounds.slice(0, -1);
-  const halves = sideRounds.map((r) => ({ round: r, ...splitHalves(r.matches) }));
-  const final = finalRound?.matches[0];
+  const geo = geometry(view);
+  const { left, right } = sides(view);
+  const final = view.mainRounds[view.mainRounds.length - 1]?.matches[0];
   const third = view.thirdPlace?.matches[0];
   const champion = t.status === "finished" && final?.winnerId ? (final.winnerId === final.a?.id ? final.a : final.b) : null;
   const championSrc = champion ? (championImg ?? img(champion)) : null;
+  const finalOpen = final?.status === "open";
+
+  const half = (cols: Col[], mirror: boolean) => {
+    const parts = cols.map((c, j) => {
+      const column = <Column key={`c${j}`} col={c} j={j} geo={geo} mirror={mirror} img={img} wrap={wrap} p={p} />;
+      const link = c.final ? (
+        <Stub key={`s${j}`} bodyH={geo.bodyH} open={finalOpen} p={p} />
+      ) : (
+        <Connector key={`k${j}`} col={c} bodyH={geo.bodyH} mirror={mirror} p={p} />
+      );
+      return mirror ? [link, column] : [column, link];
+    });
+    const flat = (mirror ? [...parts].reverse() : parts).flat();
+    return <div style={flex({})}>{flat}</div>;
+  };
 
   return (
-    <div
-      style={flex({
-        flexDirection: "column",
-        width,
-        padding: POSTER.pad,
-        paddingTop: 20,
-        background: p.bg,
-        color: p.ink,
-        fontFamily: "inherit",
-      })}
-    >
+    <div style={flex({ flexDirection: "column", width: geo.width, padding: `0 ${G.pad}px ${G.pad}px`, background: p.bg, color: p.ink, fontFamily: "inherit" })}>
       {/* Encabezado */}
-      <div style={flex({ flexDirection: "column", alignItems: "center", height: POSTER.headerH - 20, justifyContent: "center" })}>
-        <div style={flex({ fontSize: 44, fontWeight: 700, lineHeight: 1.1 })}>{t.name}</div>
-        <div style={flex({ marginTop: 8, fontSize: 16, color: p.muted })}>{`Edición ${t.year}`}</div>
+      <div style={flex({ flexDirection: "column", alignItems: "center", justifyContent: "center", height: G.headerH })}>
+        <div style={flex({ fontSize: 42, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1 })}>{t.name}</div>
+        <div style={flex({ marginTop: 8, fontSize: 15, color: p.muted })}>{`Edición ${t.year}`}</div>
       </div>
 
-      {/* Cuerpo */}
       <div style={flex({ justifyContent: "center", alignItems: "flex-start" })}>
-        {/* Mitad izquierda */}
-        {halves.map((h, i) => (
-          <div key={`l${h.round.id}`} style={flex({})}>
-            <Column items={h.left} height={bodyH} img={img} wrap={wrap} label={shortRoundName(h.round.name)} p={p} />
-            {i < halves.length - 1 ? <Connector pairs={h.left.length / 2} height={bodyH} mirror={false} p={p} /> : <Stub height={bodyH} p={p} />}
-          </div>
-        ))}
+        {half(left, false)}
 
-        {/* Centro: final, campeón y 3.er puesto */}
-        <div style={flex({ flexDirection: "column", alignItems: "center", width: POSTER.finalW, paddingTop: 22 })}>
-          <div style={flex({ flexDirection: "column", height: bodyH, alignItems: "center", justifyContent: "center", width: POSTER.finalW })}>
-            <div style={flex({ flexDirection: "column", alignItems: "center", marginBottom: 14 })}>
-              <div style={flex({ fontSize: 13, color: champion ? p.trophy : p.muted, fontWeight: 700 })}>Campeón</div>
-              <div
-                style={flex({
-                  marginTop: 6,
-                  width: 96,
-                  height: 96,
-                  borderRadius: 18,
-                  border: `2px solid ${champion ? p.trophy : p.line}`,
-                  background: p.surface,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  overflow: "hidden",
-                })}
-              >
-                {championSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={championSrc} width={90} height={90} alt="" style={{ objectFit: "contain", width: 90, height: 90 }} />
-                ) : (
-                  <div style={flex({ fontSize: 32, color: p.connector })}>?</div>
-                )}
-              </div>
-              <div style={flex({ marginTop: 6, fontSize: 14, fontWeight: 700, color: champion ? p.ink : p.muted })}>
-                {champion ? champion.name : "A definir"}
-              </div>
+        {/* Centro: el campeón y el tercer puesto */}
+        <div style={flex({ flexDirection: "column", width: G.centerW, paddingTop: G.labelH })}>
+          <div style={flex({ flexDirection: "column", height: geo.bodyH, alignItems: "center", justifyContent: "center", position: "relative" })}>
+            <div style={flex({ fontSize: 15, fontWeight: 800, color: champion ? p.trophy : p.muted, marginBottom: 6 })}>Campeón</div>
+            <div
+              style={flex({
+                width: G.championImg + 24,
+                height: G.championImg + 24,
+                borderRadius: G.championImg,
+                alignItems: "center",
+                justifyContent: "center",
+                border: `3px solid ${champion ? p.trophy : p.line}`,
+                background: p.surface,
+              })}
+            >
+              {championSrc ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={championSrc}
+                  width={G.championImg}
+                  height={G.championImg}
+                  alt=""
+                  style={{ objectFit: "contain", width: G.championImg, height: G.championImg, ...(p.stickerFilter ? { filter: p.stickerFilter } : {}) }}
+                />
+              ) : (
+                <div style={flex({ fontSize: 48, fontWeight: 800, color: p.connector })}>?</div>
+              )}
             </div>
-            <div style={flex({ fontSize: 12, fontWeight: 500, color: p.muted, marginBottom: 4 })}>Final</div>
-            {final && <MatchBox m={final} img={img} wrap={wrap} p={p} width={POSTER.finalW - 16} />}
-            {third && (
-              <div style={flex({ flexDirection: "column", alignItems: "center", marginTop: 18 })}>
-                <div style={flex({ fontSize: 12, fontWeight: 500, color: p.muted, marginBottom: 4 })}>Tercer puesto</div>
-                <MatchBox m={third} img={img} wrap={wrap} p={p} width={POSTER.finalW - 16} />
+            <div style={flex({ marginTop: 10, fontSize: 17, fontWeight: 800, color: champion ? p.ink : p.muted, textAlign: "center" })}>
+              {champion ? champion.name : "A definir"}
+            </div>
+
+            {third && (third.a || third.b) && (
+              <div style={flex({ flexDirection: "column", alignItems: "center", position: "absolute", bottom: 0, left: 0, right: 0 })}>
+                <div style={flex({ fontSize: 12, fontWeight: 700, color: p.muted, marginBottom: 2 })}>Tercer puesto</div>
+                {(() => {
+                  const a = slot(third, "a");
+                  const b = slot(third, "b");
+                  const row = (
+                    <div style={flex({ alignItems: "center", gap: 10 })}>
+                      <Node s={a} h={70} size={60} mirror img={img} p={p} />
+                      <div style={flex({ fontSize: 12, fontWeight: 700, color: p.muted })}>vs</div>
+                      <Node s={b} h={70} size={60} mirror={false} img={img} p={p} />
+                    </div>
+                  );
+                  return wrap ? wrap(third, row) : row;
+                })()}
               </div>
             )}
           </div>
         </div>
 
-        {/* Mitad derecha (espejada) */}
-        {[...halves].reverse().map((h, i) => (
-          <div key={`r${h.round.id}`} style={flex({})}>
-            {i === 0 ? <Stub height={bodyH} p={p} /> : <Connector pairs={h.right.length / 2} height={bodyH} mirror p={p} />}
-            <Column items={h.right} height={bodyH} img={img} wrap={wrap} label={shortRoundName(h.round.name)} p={p} />
-          </div>
-        ))}
+        {half(right, true)}
       </div>
 
-      <div style={flex({ height: POSTER.footerH, alignItems: "flex-end", justifyContent: "center", fontSize: 12, color: p.muted })}>
+      <div style={flex({ height: G.footerH, alignItems: "flex-end", justifyContent: "center", fontSize: 12, color: p.muted })}>
         Mundial de Stickers PDM
       </div>
     </div>
