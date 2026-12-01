@@ -30,7 +30,7 @@ function useAction() {
 
 function Msg({ msg }: { msg: { ok: boolean; text: string } | null }) {
   if (!msg) return null;
-  return <p className={`text-sm ${msg.ok ? "text-green-300" : "text-red-300"}`}>{msg.text}</p>;
+  return <p className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</p>;
 }
 
 /* ───────────── Inscripción ───────────── */
@@ -62,7 +62,7 @@ export function EntriesPicker({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-full bg-gold/15 px-3 py-1 font-bold text-gold">{n} inscriptos</span>
+        <span className="rounded-full bg-accent/15 px-3 py-1 font-bold text-accent">{n} inscriptos</span>
         {size ? (
           <span className="text-muted">
             Bracket de {size} · {roundSpecs(size).length} rondas · {size - n} BYE
@@ -91,12 +91,12 @@ export function EntriesPicker({
               key={s.id}
               type="button"
               onClick={() => toggle(s.id)}
-              className={`relative rounded-xl p-1.5 text-left transition ${on ? "bg-gold/15 ring-2 ring-gold" : "bg-surface-2 opacity-60 hover:opacity-100"}`}
+              className={`relative rounded-xl p-1.5 text-left transition ${on ? "bg-accent/15 ring-2 ring-accent" : "bg-surface-2 opacity-60 hover:opacity-100"}`}
             >
               <StickerImg src={s.thumb} name={s.name} className="checker aspect-square w-full" rounded="rounded-lg" />
               <div className="mt-1 line-clamp-2 text-[11px] font-bold leading-tight">{s.name}</div>
               {on && (
-                <span className="absolute right-1 top-1 rounded-full bg-gold p-0.5 text-black">
+                <span className="absolute right-1 top-1 rounded-full bg-accent p-0.5 text-on-accent">
                   <Check className="h-3 w-3" />
                 </span>
               )}
@@ -108,7 +108,7 @@ export function EntriesPicker({
         <button type="button" className="btn-primary" disabled={!dirty || pending} onClick={() => run(() => setEntriesAction(tournamentId, [...sel]))}>
           {pending ? "Guardando…" : "Guardar inscripción"}
         </button>
-        {dirty && <span className="text-xs text-gold">Hay cambios sin guardar. Guardar borra el bracket armado.</span>}
+        {dirty && <span className="text-xs text-accent">Hay cambios sin guardar. Guardar borra el bracket armado.</span>}
         <Msg msg={msg} />
       </div>
     </div>
@@ -150,7 +150,7 @@ export function VotersPicker({
                 })
               }
               className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold transition ${
-                on ? "bg-gold/15 text-ink ring-1 ring-gold" : "bg-surface-2 text-faint"
+                on ? "bg-accent/15 text-ink ring-1 ring-accent" : "bg-surface-2 text-faint"
               }`}
             >
               <Avatar name={p.name} color={p.color} emoji={p.emoji} size={26} />
@@ -223,7 +223,7 @@ export function BracketEditor({
         type="button"
         onClick={() => tapSlot(slot)}
         className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
-          on ? "bg-gold text-black" : e ? "bg-surface-2 hover:bg-surface-3" : "border border-dashed border-line text-faint hover:border-gold/50"
+          on ? "bg-accent text-on-accent" : e ? "bg-surface-2 hover:bg-surface-3" : "border border-dashed border-line text-faint hover:border-accent/50"
         }`}
       >
         {e ? (
@@ -232,7 +232,7 @@ export function BracketEditor({
             <span className="truncate font-semibold">{e.name}</span>
           </>
         ) : (
-          <span className="px-1 py-1.5 text-xs font-bold uppercase">BYE / vacío</span>
+          <span className="px-1 py-1.5 text-xs font-bold">BYE / vacío</span>
         )}
       </button>
     );
@@ -271,8 +271,8 @@ export function BracketEditor({
       </p>
 
       {unplaced.length > 0 && (
-        <div className="rounded-xl border border-gold/30 bg-gold/5 p-3">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-gold">Sin ubicar ({unplaced.length}) · tocá uno y después un lugar</div>
+        <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
+          <div className="mb-2 text-xs font-bold text-accent">Sin ubicar ({unplaced.length}) · tocá uno y después un lugar</div>
           <div className="flex flex-wrap gap-2">
             {unplaced.map((e) => {
               const on = selected?.kind === "entry" && selected.id === e.id;
@@ -281,7 +281,7 @@ export function BracketEditor({
                   key={e.id}
                   type="button"
                   onClick={() => setSelected(on ? null : { kind: "entry", id: e.id })}
-                  className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold ${on ? "bg-gold text-black" : "bg-surface-2"}`}
+                  className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold ${on ? "bg-accent text-on-accent" : "bg-surface-2"}`}
                 >
                   <StickerImg src={e.thumb} name={e.name} size={26} className="checker" rounded="rounded-full" />
                   {e.name}
@@ -295,7 +295,7 @@ export function BracketEditor({
       <div className="grid gap-4 lg:grid-cols-2">
         {[pairs.slice(0, half / 2), pairs.slice(half / 2)].map((group, gi) => (
           <div key={gi} className="space-y-2">
-            <div className="text-xs font-bold uppercase tracking-wider text-faint">{gi === 0 ? "Mitad izquierda" : "Mitad derecha"}</div>
+            <div className="text-xs font-bold text-faint">{gi === 0 ? "Mitad izquierda" : "Mitad derecha"}</div>
             {group.map((p) => (
               <div key={p} className="flex items-center gap-2 rounded-xl bg-surface p-2 ring-1 ring-line">
                 <span className="w-6 text-center text-xs font-bold text-faint">{p + 1}</span>
@@ -309,7 +309,7 @@ export function BracketEditor({
         ))}
       </div>
       <Msg msg={msg} />
-      {emptySlots > byes && <p className="text-sm text-gold">Faltan ubicar stickers antes de confirmar.</p>}
+      {emptySlots > byes && <p className="text-sm text-accent">Faltan ubicar stickers antes de confirmar.</p>}
     </div>
   );
 }

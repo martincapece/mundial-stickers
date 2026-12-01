@@ -78,7 +78,7 @@ export function TournamentForm({ values, submitLabel = "Guardar" }: { values?: V
           </span>
         </span>
       </label>
-      {msg && <p className={`text-sm ${msg.ok ? "text-green-300" : "text-red-300"}`}>{msg.text}</p>}
+      {msg && <p className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</p>}
       <button className="btn-primary" disabled={pending}>
         {pending ? "Guardando…" : submitLabel}
       </button>

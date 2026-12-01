@@ -1,8 +1,8 @@
-import { ChevronLeft } from "lucide-react";
+import { Check, ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Notice, StatusPill, StickerImg, VoterList } from "@/components/ui";
+import { Notice, StickerImg, VoterList } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
 import { cachedMatchTournamentId, cachedTournamentById, cachedTournamentView } from "@/server/cached";
 import type { EntryView, MatchView } from "@/server/queries";
@@ -18,22 +18,26 @@ export async function generateMetadata({ params }: PageProps<"/cruce/[id]">): Pr
   return { title: `Cruce ${(await params).id}` };
 }
 
-function ResultSide({ e, votes, winner, voters }: { e: EntryView | null; votes: number | null; winner: number | null; voters: MatchView["votersA"] }) {
+function ResultSide({ e, votes, winner }: { e: EntryView | null; votes: number | null; winner: number | null }) {
   const won = winner !== null && e?.id === winner;
   const lost = winner !== null && !won;
   return (
-    <div className={`figurita flex flex-col items-center rounded-3xl p-3 text-center sm:p-4 ${won ? "figurita-gold" : ""} ${lost ? "opacity-50" : ""}`}>
-      <StickerImg src={e?.full ?? e?.thumb} name={e?.name ?? "A definir"} className="checker aspect-square w-full" rounded="rounded-2xl" />
-      <div className={`display mt-3 line-clamp-2 min-h-[2em] text-xl sm:text-3xl ${won ? "text-gold" : ""}`}>{e?.name ?? "A definir"}</div>
-      {votes !== null && <div className={`display mt-1 text-5xl tabular-nums ${won ? "text-gold" : "text-muted"}`}>{votes}</div>}
-      {won && <div className="mt-1 text-sm font-black uppercase tracking-wider text-gold">🏆 Pasa de ronda</div>}
-      {voters && (
-        <div className="mt-3 w-full">
-          <VoterList voters={voters} />
-        </div>
-      )}
+    <div className={`flex flex-col rounded-[20px] border-2 bg-surface p-2 ${won ? "border-accent" : "border-transparent"} ${lost ? "opacity-60" : ""}`}>
+      <StickerImg src={e?.full ?? e?.thumb} name={e?.name ?? "A definir"} className="checker aspect-square w-full" rounded="rounded-xl" />
+      <div className="flex items-baseline justify-between gap-2 px-1 pt-2 pb-1">
+        <span className="line-clamp-2 text-base font-bold leading-snug sm:text-lg">{e?.name ?? "A definir"}</span>
+        {votes !== null && <span className={`text-lg font-bold tabular-nums ${won ? "text-accent" : "text-muted"}`}>{votes}</span>}
+      </div>
     </div>
   );
+}
+
+function headline(m: MatchView) {
+  if (m.isBye) return `Pasa directo ${(m.a ?? m.b)?.name ?? ""}`;
+  if (m.status === "open") return "¿Quién pasa?";
+  if (m.winnerId !== null && m.status === "published") return `Pasa ${m.winnerId === m.a?.id ? m.a?.name : m.b?.name}`;
+  if (m.status === "pending_decision" || m.status === "decided") return "Votación cerrada";
+  return "Todavía no arrancó";
 }
 
 export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
@@ -48,19 +52,21 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
   const pendingOthers = view.rounds
     .flatMap((r) => r.matches)
     .filter((x) => x.id !== m.id && x.status === "open" && x.myVote === null);
-  const nextHref = pendingOthers[0] ? `/cruce/${pendingOthers[0].id}` : "/votar";
+  const nextHref = pendingOthers[0] ? `/cruce/${pendingOthers[0].id}` : null;
 
   const canVote = m.status === "open" && !!viewer && view.isVoter && !!m.a && !!m.b;
-  const label = round.matches.length > 1 ? `${round.name} · Cruce ${m.position + 1}` : round.name;
+  const where = round.matches.length > 1 ? `${round.name}, cruce ${m.position + 1}` : round.name;
+  const liveCounts = m.status === "open" && m.votesA !== null && m.votesB !== null ? { a: m.votesA, b: m.votesB } : null;
+  const voters = m.votersA && m.votersB ? { a: m.votersA, b: m.votersB } : null;
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link href={`/mundial/${t.slug}`} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
+    <div className="mx-auto max-w-xl">
+      <Link href={`/mundial/${t.slug}`} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
         <ChevronLeft className="h-4 w-4" /> {t.name}
       </Link>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="display text-3xl sm:text-4xl">{label}</h1>
-        <StatusPill status={m.status} isBye={m.isBye} adminView={viewer?.isAdmin} />
+      <div className="mb-4">
+        <div className="text-sm text-muted">{where}</div>
+        <h1 className="display mt-0.5 text-2xl sm:text-3xl">{headline(m)}</h1>
       </div>
 
       {m.status === "open" && m.a && m.b ? (
@@ -72,51 +78,50 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
             myVote={m.myVote}
             canVote={canVote}
             loginHref={viewer ? null : `/entrar?next=/cruce/${m.id}`}
-            notVoterReason={viewer && !view.isVoter ? "No estás en el padrón de esta edición." : null}
-            nextHref={pendingOthers.length ? nextHref : null}
+            notVoterReason={viewer && !view.isVoter ? "No estás en el padrón de esta edición, así que no podés votar." : null}
+            nextHref={nextHref}
+            counts={liveCounts}
+            voters={voters}
           />
-          <p className="mt-6 text-center text-sm text-muted">
-            {m.votedCount} de {view.voterCount} ya votaron.{" "}
-            {t.liveResults && m.votesA !== null ? (
-              <span className="font-bold text-gold">
-                En vivo: {m.votesA} a {m.votesB}
-              </span>
-            ) : (
-              "El resultado se conoce cuando se publique la ronda."
-            )}
+          <p className="mt-4 text-center text-sm text-muted">
+            Votaron {m.votedCount} de {view.voterCount}.{" "}
+            {liveCounts ? "El conteo se actualiza en vivo." : "El resultado se ve al publicar la ronda."}
           </p>
-          {m.votersA && m.votersB && (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-6">
-              <VoterList voters={m.votersA} />
-              <VoterList voters={m.votersB} />
-            </div>
-          )}
         </>
       ) : (
         <>
-          <div className="relative grid grid-cols-2 gap-3 sm:gap-6">
-            <ResultSide e={m.a} votes={m.votesA} winner={m.winnerId} voters={m.votersA} />
-            <ResultSide e={m.b} votes={m.votesB} winner={m.winnerId} voters={m.votersB} />
-            <div className="pointer-events-none absolute left-1/2 top-[38%] flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-line bg-bg sm:h-16 sm:w-16">
-              <span className="display text-lg text-muted sm:text-2xl">VS</span>
-            </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-5">
+            <ResultSide e={m.a} votes={m.votesA} winner={m.winnerId} />
+            <ResultSide e={m.b} votes={m.votesB} winner={m.winnerId} />
           </div>
+          {voters && (
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5">
+              <div>
+                <div className="mb-1.5 text-sm text-muted">Lo votaron</div>
+                <VoterList voters={voters.a} align="start" />
+              </div>
+              <div>
+                <div className="mb-1.5 text-sm text-muted">Lo votaron</div>
+                <VoterList voters={voters.b} align="start" />
+              </div>
+            </div>
+          )}
           <div className="mt-6 space-y-3 text-center text-sm text-muted">
             {m.isBye && <p>Este sticker pasó directo a la siguiente ronda.</p>}
             {(m.status === "waiting" || m.status === "ready") && !m.isBye && <p>La votación de este cruce todavía no arrancó.</p>}
-            {(m.status === "pending_decision" || m.status === "decided") && (
-              <p>La votación cerró. El resultado se conoce cuando se publique la ronda.</p>
-            )}
+            {(m.status === "pending_decision" || m.status === "decided") && <p>El resultado se ve cuando se publique la ronda.</p>}
             {m.status === "published" && m.resolution === "admin" && <Notice tone="warn">El ganador lo definió el admin.</Notice>}
             {m.myVote !== null && (
-              <p>
-                Votaste a <span className="font-bold text-ink">{m.myVote === m.a?.id ? m.a?.name : m.b?.name}</span>.
+              <p className="inline-flex items-center gap-1">
+                <Check className="h-4 w-4 text-accent" /> Votaste a {m.myVote === m.a?.id ? m.a?.name : m.b?.name}
               </p>
             )}
             {viewer?.isAdmin && (
-              <Link href={`/admin/ediciones/${t.id}?cruce=${m.id}`} className="btn-ghost">
-                Ver en el panel
-              </Link>
+              <div>
+                <Link href={`/admin/ediciones/${t.id}`} className="btn-ghost">
+                  Ver en el panel
+                </Link>
+              </div>
             )}
           </div>
         </>

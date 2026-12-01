@@ -72,9 +72,9 @@ function EntryLine({
   return (
     <div className={`flex items-center gap-2 ${lose ? "opacity-45" : ""}`}>
       <StickerImg src={e?.thumb} name={e?.name ?? "—"} size={34} className="checker" rounded="rounded-lg" />
-      <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${win ? "text-gold" : ""}`}>{e?.name ?? "A definir"}</span>
+      <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${win ? "text-accent" : ""}`}>{e?.name ?? "A definir"}</span>
       {voters && voters.length > 0 && <AvatarStack voters={voters} max={4} />}
-      {votes !== null && <span className={`display text-xl tabular-nums ${win ? "text-gold" : "text-muted"}`}>{votes}</span>}
+      {votes !== null && <span className={`display text-xl tabular-nums ${win ? "text-accent" : "text-muted"}`}>{votes}</span>}
     </div>
   );
 }
@@ -97,11 +97,11 @@ function MatchAdminRow({
   const missing = m.status === "open" ? voters.filter((v) => !voted?.includes(v.id)) : [];
 
   return (
-    <div className={`rounded-xl bg-surface-2 p-3 ${m.status === "pending_decision" ? "ring-1 ring-red-400/50" : ""}`}>
+    <div className={`rounded-xl bg-surface-2 p-3 ${m.status === "pending_decision" ? "ring-1 ring-danger/50" : ""}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-faint">Cruce {m.position + 1}</span>
+        <span className="text-[11px] font-bold text-faint">Cruce {m.position + 1}</span>
         <div className="flex items-center gap-2">
-          {m.closedBy === "auto" && <span className="text-[10px] font-bold uppercase text-pitch">Votaron todos</span>}
+          {m.closedBy === "auto" && <span className="text-[10px] font-bold text-accent">Votaron todos</span>}
           <StatusPill status={m.status} isBye={m.isBye} adminView />
         </div>
       </div>
@@ -170,7 +170,7 @@ function MatchAdminRow({
                   disabled={pending || isWinner}
                   onClick={() => run(() => decideMatchAction(m.id, e.id))}
                   className={`btn min-h-10 truncate px-2 py-2 text-xs ${
-                    isWinner ? "bg-gold text-black" : suggested ? "border border-gold bg-gold/10 text-gold" : "border border-line bg-surface-3"
+                    isWinner ? "bg-accent text-on-accent" : suggested ? "border border-accent bg-accent/10 text-accent" : "border border-line bg-surface-3"
                   }`}
                 >
                   {isWinner ? "🏆 " : "Gana "}
@@ -187,7 +187,7 @@ function MatchAdminRow({
           <Pencil className="h-3 w-3" /> Cambiar resultado
         </button>
       )}
-      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
     </div>
   );
 }
@@ -217,13 +217,13 @@ export function RoundCard({
   const real = round.matches.filter((m) => !m.isBye);
 
   return (
-    <section className={`card overflow-hidden ${round.status === "open" ? "ring-1 ring-pitch/40" : ""}`}>
+    <section className={`card overflow-hidden ${round.status === "open" ? "ring-1 ring-accent/40" : ""}`}>
       <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" onClick={() => setExpanded((v) => !v)}>
         <div>
           <div className="display text-2xl">{round.name}</div>
           <div className="text-xs text-muted">
             {real.length} {real.length === 1 ? "cruce" : "cruces"} · {ROUND_STATUS_LABEL[round.status]}
-            {pendingDecisions > 0 && <span className="ml-1 font-bold text-red-300">· {pendingDecisions} esperando tu decisión</span>}
+            {pendingDecisions > 0 && <span className="ml-1 font-bold text-danger">· {pendingDecisions} esperando tu decisión</span>}
           </div>
         </div>
         <span className="text-faint">{expanded ? "▲" : "▼"}</span>
@@ -280,12 +280,12 @@ export function RoundCard({
           )}
           {round.status === "waiting" && <p className="mb-3 text-sm text-muted">Esperando a los ganadores de la ronda anterior.</p>}
           {justLaunched && (
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-pitch/10 p-3 text-sm text-green-200">
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-accent/10 p-3 text-sm text-success">
               <Megaphone className="h-4 w-4" /> ¡Ronda lanzada! Avisale al grupo:
               <CopyButton text={launchMessage(tName, round, origin)} label="Copiar mensaje" className="btn-pitch min-h-9 py-1.5" />
             </div>
           )}
-          {error && <p className="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+          {error && <p className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {round.matches.map((m) => (
               <MatchAdminRow key={m.id} m={m} voters={voters} voted={voted[m.id]} onChangeResult={setChanging} />
@@ -328,11 +328,11 @@ function ChangeResultDialog({ m, onClose }: { m: MatchView; onClose: () => void 
           </button>
         </div>
         <p className="text-sm text-muted">
-          El nuevo ganador va a ser <span className="font-bold text-gold">{newWinner.name}</span>. Es una corrección excepcional: queda registrada en la
+          El nuevo ganador va a ser <span className="font-bold text-accent">{newWinner.name}</span>. Es una corrección excepcional: queda registrada en la
           auditoría.
         </p>
         {preview?.requiresConfirmation && (
-          <div className="mt-3 rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">
+          <div className="mt-3 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
             Este cambio reinicia cruces que ya arrancaron (se borran sus votos):
             <ul className="mt-1 list-inside list-disc">
               {preview.affected.map((a) => (
@@ -342,7 +342,7 @@ function ChangeResultDialog({ m, onClose }: { m: MatchView; onClose: () => void 
               ))}
             </ul>
             <label className="mt-2 flex items-center gap-2 font-semibold">
-              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="accent-red-400" />
+              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="accent-danger" />
               Entiendo, reiniciarlos
             </label>
           </div>
@@ -351,7 +351,7 @@ function ChangeResultDialog({ m, onClose }: { m: MatchView; onClose: () => void 
           Motivo
         </label>
         <textarea id="reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej: se contó mal un voto" />
-        {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+        {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         <button
           type="button"
           className="btn-danger mt-4 w-full"
@@ -368,7 +368,7 @@ function ChangeResultDialog({ m, onClose }: { m: MatchView; onClose: () => void 
 export function ThirdPlacePrompt({ tournamentId, semisPublished }: { tournamentId: number; semisPublished: boolean }) {
   const { pending, error, run } = useRun();
   return (
-    <section className="card border-gold/40 p-4">
+    <section className="card border-accent/40 p-4">
       <div className="display text-xl">¿Se juega el 3.er puesto?</div>
       <p className="mt-1 text-sm text-muted">
         {semisPublished
@@ -383,7 +383,7 @@ export function ThirdPlacePrompt({ tournamentId, semisPublished }: { tournamentI
           No, directo a la final
         </button>
       </div>
-      {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </section>
   );
 }
@@ -402,7 +402,7 @@ export function SkipThirdPlace({ tournamentId }: { tournamentId: number }) {
       >
         Sacar el 3.er puesto
       </button>
-      {error && <span className="text-xs text-red-300">{error}</span>}
+      {error && <span className="text-xs text-danger">{error}</span>}
     </span>
   );
 }
@@ -450,7 +450,7 @@ function HistoricalMatchRow({ m, onChangeResult }: { m: MatchView; onChangeResul
   return (
     <div className="rounded-xl bg-surface-2 p-3">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-faint">Cruce {m.position + 1}</span>
+        <span className="text-[11px] font-bold text-faint">Cruce {m.position + 1}</span>
         <StatusPill status={m.status} isBye={m.isBye} />
       </div>
       {m.isBye ? (
@@ -500,7 +500,7 @@ function HistoricalMatchRow({ m, onChangeResult }: { m: MatchView; onChangeResul
           {m.status === "waiting" && <p className="text-xs text-faint">Cargá primero los cruces de la ronda anterior.</p>}
         </div>
       )}
-      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
     </div>
   );
 }

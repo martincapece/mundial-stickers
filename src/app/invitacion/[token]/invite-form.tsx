@@ -10,7 +10,7 @@ export function InviteForm({ token, username }: { token: string; username: strin
       <input type="hidden" name="token" value={token} />
       <div>
         <span className="label">Tu usuario</span>
-        <div className="input select-all font-bold text-gold">{username}</div>
+        <div className="input select-all font-bold text-accent">{username}</div>
         <input type="hidden" name="username" value={username} autoComplete="username" />
       </div>
       <div>
@@ -26,7 +26,7 @@ export function InviteForm({ token, username }: { token: string; username: strin
         <input id="confirm" name="confirm" type="password" className="input" autoComplete="new-password" minLength={6} required />
       </div>
       {state?.error && (
-        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">
+        <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
           {state.error}
         </p>
       )}

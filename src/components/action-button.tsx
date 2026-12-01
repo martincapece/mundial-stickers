@@ -48,7 +48,7 @@ export function ActionButton({
         {pending ? (pendingLabel ?? "…") : children}
       </button>
       {error && (
-        <span className="max-w-xs text-xs text-red-300" role="alert">
+        <span className="max-w-xs text-xs text-danger" role="alert">
           {error}
         </span>
       )}

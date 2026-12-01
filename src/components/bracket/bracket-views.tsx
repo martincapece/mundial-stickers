@@ -10,9 +10,9 @@ export type RoundTab = { id: number; name: string; status: RoundStatus; content:
 const DOT: Record<RoundStatus, string> = {
   waiting: "bg-surface-3",
   ready: "bg-muted",
-  open: "bg-pitch live-dot",
-  closed: "bg-gold/60",
-  published: "bg-gold",
+  open: "bg-accent live-dot",
+  closed: "bg-accent/60",
+  published: "bg-accent",
 };
 
 /** Rondas en pestañas deslizables (la vista por defecto en el celular). */
@@ -32,11 +32,11 @@ export function RoundTabs({ tabs, initial }: { tabs: RoundTab[]; initial: number
             data-tab={t.id}
             type="button"
             onClick={() => setActive(t.id)}
-            className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold transition ${
-              t.id === current?.id ? "border-gold bg-gold text-black" : "border-line bg-surface-2 text-muted"
+            className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
+              t.id === current?.id ? "border-ink bg-ink text-bg" : "border-line bg-surface text-muted"
             }`}
           >
-            <span className={`h-2 w-2 rounded-full ${t.id === current?.id ? "bg-black/60" : DOT[t.status]}`} />
+            <span className={`h-2 w-2 rounded-full ${t.id === current?.id ? "bg-bg/70" : DOT[t.status]}`} />
             {shortRoundName(t.name)}
           </button>
         ))}

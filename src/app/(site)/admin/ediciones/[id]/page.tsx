@@ -36,7 +36,7 @@ function Step({ n, title, children, done }: { n: number; title: string; children
   return (
     <section className="card p-4 sm:p-5">
       <h2 className="mb-4 flex items-center gap-3">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-black ${done ? "bg-pitch text-black" : "bg-gold text-black"}`}>
+        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-black ${done ? "bg-accent text-on-accent" : "bg-accent text-on-accent"}`}>
           {done ? "✓" : n}
         </span>
         <span className="display text-2xl">{title}</span>
@@ -137,7 +137,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
           {stickers.length === 0 && (
             <p className="mt-3 text-sm text-muted">
               Primero cargá stickers en{" "}
-              <Link href="/admin/stickers" className="font-bold text-gold">
+              <Link href="/admin/stickers" className="font-bold text-accent">
                 Stickers
               </Link>
               .
@@ -163,7 +163,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
             <p className="text-sm text-muted">Inscribí al menos {MIN_ENTRIES} stickers y guardá.</p>
           )}
         </Step>
-        <section className="card flex flex-wrap items-center justify-between gap-3 border-gold/40 p-4">
+        <section className="card flex flex-wrap items-center justify-between gap-3 border-accent/40 p-4">
           <div className="text-sm text-muted">
             Al confirmar se generan todas las rondas y la edición queda visible para todos. Todavía no arranca la votación.
           </div>

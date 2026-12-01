@@ -74,10 +74,10 @@ export function StickerUploader() {
         }}
         onClick={() => input.current?.click()}
         className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition ${
-          drag ? "border-gold bg-gold/5" : "border-line hover:border-gold/50"
+          drag ? "border-accent bg-accent/5" : "border-line hover:border-accent/50"
         }`}
       >
-        <ImagePlus className="h-8 w-8 text-gold" />
+        <ImagePlus className="h-8 w-8 text-accent" />
         <div className="font-bold">Agregar stickers</div>
         <div className="text-xs text-muted">Elegí uno o varios archivos (PNG, JPG, WebP o GIF, hasta 4 MB). Los animados se mantienen animados.</div>
         <input
@@ -107,10 +107,10 @@ export function StickerUploader() {
                   disabled={busy || i.status === "done"}
                   placeholder="Nombre del sticker"
                 />
-                {i.error && <div className="mt-1 text-xs text-red-300">{i.error}</div>}
+                {i.error && <div className="mt-1 text-xs text-danger">{i.error}</div>}
               </div>
               {i.status === "uploading" ? (
-                <Loader2 className="h-5 w-5 animate-spin text-gold" />
+                <Loader2 className="h-5 w-5 animate-spin text-accent" />
               ) : (
                 <button
                   type="button"

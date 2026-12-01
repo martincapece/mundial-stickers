@@ -21,8 +21,8 @@ export function AdminNav() {
           <Link
             key={l.href}
             href={l.href}
-            className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-bold transition ${
-              on ? "border-gold text-gold" : "border-transparent text-muted hover:text-ink"
+            className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
+              on ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
             {l.label}

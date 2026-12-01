@@ -46,12 +46,12 @@ export default async function AdminHome() {
 
       {live ? (
         <Link href={`/admin/ediciones/${live.id}`} className="card block p-5 hover:bg-surface-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-gold">{live.status === "ready" ? "Lista para arrancar" : "En curso"}</div>
+          <div className="text-xs font-bold text-accent">{live.status === "ready" ? "Lista para arrancar" : "En curso"}</div>
           <div className="display mt-1 text-3xl">{live.name}</div>
           <div className="mt-3 space-y-2">
             {alerts.length ? alerts.map((a, i) => <Notice key={i} tone={a.tone}>{a.text}</Notice>) : <p className="text-sm text-muted">Todo tranquilo.</p>}
           </div>
-          <div className="mt-4 text-sm font-bold text-gold">Ir al control de rondas →</div>
+          <div className="mt-4 text-sm font-bold text-accent">Ir al control de rondas →</div>
         </Link>
       ) : (
         <EmptyState emoji="🏟️" title="No hay ninguna edición en curso">
@@ -83,9 +83,9 @@ export default async function AdminHome() {
           { href: "/admin/auditoria", label: "Auditoría", value: "Ver", icon: ListChecks },
         ].map((c) => (
           <Link key={c.href} href={c.href} className="card p-4 hover:bg-surface-2">
-            <c.icon className="h-5 w-5 text-gold" />
+            <c.icon className="h-5 w-5 text-accent" />
             <div className="display mt-2 text-3xl">{c.value}</div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted">{c.label}</div>
+            <div className="text-xs font-semibold text-muted">{c.label}</div>
           </Link>
         ))}
       </div>

@@ -22,7 +22,7 @@ export default async function AuditPage() {
                   <span className="font-bold">{r.actor ?? "Sistema"}</span> · {AUDIT_LABELS[r.action] ?? r.action}
                   {r.tournament && <span className="text-muted"> · {r.tournament}</span>}
                 </div>
-                {r.reason && <div className="mt-0.5 text-sm text-gold-soft">Motivo: {r.reason}</div>}
+                {r.reason && <div className="mt-0.5 text-sm text-warning">Motivo: {r.reason}</div>}
                 {(r.before != null || r.after != null) && (
                   <details className="mt-1 text-xs text-faint">
                     <summary className="cursor-pointer">Detalle</summary>

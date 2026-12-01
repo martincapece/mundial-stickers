@@ -22,12 +22,12 @@ export default async function HallOfFamePage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {champions.map(({ tournament: t, champion, runnerUp, third }) => (
             <Link key={t.id} href={`/mundial/${t.slug}`} className="figurita figurita-gold flex flex-col items-center rounded-3xl p-5 text-center">
-              <div className="text-xs font-bold uppercase tracking-[0.3em] text-muted">{t.name}</div>
-              <div className="display text-5xl text-gold">{t.year}</div>
+              <div className="text-xs font-bold text-muted">{t.name}</div>
+              <div className="display text-4xl text-trophy">{t.year}</div>
               <StickerImg src={champion!.full ?? champion!.thumb} name={champion!.name} size={150} className="checker mt-3" rounded="rounded-2xl" />
               <div className="mt-3 text-2xl">🏆</div>
-              <div className="display text-3xl">{champion!.name}</div>
-              <div className="mt-2 text-xs font-semibold uppercase tracking-wider text-faint">Campeón</div>
+              <div className="display text-2xl">{champion!.name}</div>
+              <div className="mt-2 text-xs font-semibold text-faint">Campeón</div>
               {(runnerUp || third) && (
                 <div className="mt-3 space-y-0.5 text-sm text-muted">
                   {runnerUp && <div>🥈 {runnerUp.name}</div>}
@@ -41,10 +41,10 @@ export default async function HallOfFamePage() {
 
       {ranking.length > 0 && (
         <section className="mt-10">
-          <h2 className="display mb-3 text-2xl">Ranking histórico</h2>
+          <h2 className="display mb-3 text-xl">Ranking histórico</h2>
           <div className="card overflow-hidden">
             <table className="w-full text-sm">
-              <thead className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+              <thead className="border-b border-line text-left text-[11px] text-faint">
                 <tr>
                   <th className="px-3 py-2">#</th>
                   <th className="px-3 py-2">Sticker</th>
@@ -64,7 +64,7 @@ export default async function HallOfFamePage() {
                         <span className="truncate font-semibold">{s.name}</span>
                       </div>
                     </td>
-                    <td className="px-2 py-2 text-center font-bold text-gold">{s.titles || ""}</td>
+                    <td className="px-2 py-2 text-center font-bold text-accent">{s.titles || ""}</td>
                     <td className="px-2 py-2 text-center">{s.finals || ""}</td>
                     <td className="px-2 py-2 text-center tabular-nums">
                       {s.wins}-{s.played - s.wins}

@@ -53,8 +53,8 @@ export function PageHeader({ title, kicker, subtitle, actions }: { title: ReactN
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {kicker && <div className="mb-1 text-xs font-bold uppercase tracking-[0.2em] text-gold">{kicker}</div>}
-        <h1 className="display text-4xl sm:text-5xl">{title}</h1>
+        {kicker && <div className="mb-1 text-sm text-muted">{kicker}</div>}
+        <h1 className="display text-3xl sm:text-4xl">{title}</h1>
         {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -65,29 +65,29 @@ export function PageHeader({ title, kicker, subtitle, actions }: { title: ReactN
 export function EmptyState({ emoji, title, children }: { emoji: string; title: string; children?: ReactNode }) {
   return (
     <div className="card flex flex-col items-center px-6 py-14 text-center">
-      <div className="mb-3 text-5xl">{emoji}</div>
-      <h3 className="display text-2xl">{title}</h3>
+      <div className="mb-3 text-4xl">{emoji}</div>
+      <h3 className="display text-xl">{title}</h3>
       {children && <div className="mt-2 max-w-sm text-sm text-muted">{children}</div>}
     </div>
   );
 }
 
 const STATUS_STYLE: Record<MatchStatus, { label: string; cls: string; dot?: boolean }> = {
-  waiting: { label: "Esperando rivales", cls: "bg-surface-3 text-faint" },
-  ready: { label: "Por arrancar", cls: "bg-surface-3 text-muted" },
-  open: { label: "Votación abierta", cls: "bg-pitch/15 text-pitch", dot: true },
-  pending_decision: { label: "Cerrado", cls: "bg-surface-3 text-muted" },
-  decided: { label: "Cerrado", cls: "bg-surface-3 text-muted" },
-  published: { label: "Terminado", cls: "bg-gold/15 text-gold" },
+  waiting: { label: "Esperando rivales", cls: "bg-surface-2 text-faint" },
+  ready: { label: "Por arrancar", cls: "bg-surface-2 text-muted" },
+  open: { label: "Abierto", cls: "bg-accent/12 text-accent", dot: true },
+  pending_decision: { label: "Cerrado", cls: "bg-surface-2 text-muted" },
+  decided: { label: "Cerrado", cls: "bg-surface-2 text-muted" },
+  published: { label: "Terminado", cls: "bg-surface-2 text-muted" },
 };
 
 export function StatusPill({ status, isBye, adminView = false }: { status: MatchStatus; isBye?: boolean; adminView?: boolean }) {
-  if (isBye) return <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted">Pasa directo</span>;
+  if (isBye) return <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted">Pasa directo</span>;
   const s = STATUS_STYLE[status];
   const label = adminView && status === "pending_decision" ? "Esperando tu decisión" : adminView && status === "decided" ? "Decidido, sin publicar" : s.label;
-  const cls = adminView && status === "pending_decision" ? "bg-red-500/15 text-red-300" : s.cls;
+  const cls = adminView && status === "pending_decision" ? "bg-danger/15 text-danger" : s.cls;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${cls}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>
       {s.dot && <span className="live-dot h-1.5 w-1.5 rounded-full bg-current" />}
       {label}
     </span>
@@ -96,10 +96,10 @@ export function StatusPill({ status, isBye, adminView = false }: { status: Match
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "error" | "ok"; children: ReactNode }) {
   const cls = {
-    info: "border-sky/25 bg-sky/10 text-sky-200",
-    warn: "border-gold/30 bg-gold/10 text-gold-soft",
-    error: "border-red-500/30 bg-red-500/10 text-red-300",
-    ok: "border-pitch/30 bg-pitch/10 text-green-300",
+    info: "border-info/25 bg-info/10 text-info",
+    warn: "border-warning/30 bg-warning/10 text-warning",
+    error: "border-danger/30 bg-danger/10 text-danger",
+    ok: "border-success/30 bg-success/10 text-success",
   }[tone];
   return <div className={`rounded-xl border px-3.5 py-2.5 text-sm ${cls}`}>{children}</div>;
 }

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "El torneo anual de stickers del grupo PDM.",
     start_url: "/",
     display: "standalone",
-    background_color: "#090b10",
-    theme_color: "#090b10",
+    background_color: "#f5f6f8",
+    theme_color: "#f5f6f8",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

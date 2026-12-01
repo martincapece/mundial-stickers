@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Geist } from "next/font/google";
+import { Onest } from "next/font/google";
 import "./globals.css";
 
-const body = Geist({ variable: "--font-body", subsets: ["latin"] });
-const display = Anton({ variable: "--font-anton", weight: "400", subsets: ["latin"] });
+const body = Onest({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "Mundial de Stickers PDM", template: "%s · Mundial PDM" },
@@ -14,14 +13,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090b10",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1e25" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${body.variable} ${display.variable} h-full antialiased`}>
+    <html lang="es" className={`${body.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

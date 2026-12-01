@@ -14,8 +14,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-5 py-10">
       <Link href="/" className="mb-8 text-center">
         <div className="text-5xl">🏆</div>
-        <div className="display mt-3 text-4xl">
-          Mundial <span className="text-gold">PDM</span>
+        <div className="display mt-3 text-3xl">
+          Mundial PDM
         </div>
         <div className="mt-1 text-sm text-muted">Entrá para votar</div>
       </Link>

@@ -6,8 +6,8 @@ import { Avatar } from "@/components/ui";
 import { AVATAR_COLORS } from "@/lib/form";
 
 function Msg({ state }: { state: FormState }) {
-  if (state?.error) return <p className="text-sm text-red-300">{state.error}</p>;
-  if (state?.ok) return <p className="text-sm text-green-300">{state.ok}</p>;
+  if (state?.error) return <p className="text-sm text-danger">{state.error}</p>;
+  if (state?.ok) return <p className="text-sm text-success">{state.ok}</p>;
   return null;
 }
 

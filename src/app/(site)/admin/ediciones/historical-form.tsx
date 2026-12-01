@@ -145,13 +145,13 @@ export function HistoricalForm({
 
       <div>
         <div className="label">Foto del bracket</div>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-line p-4 text-center hover:border-gold/50">
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-line p-4 text-center hover:border-accent/50">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="Vista previa" className="max-h-72 rounded-lg" />
           ) : (
             <>
-              <ImagePlus className="h-8 w-8 text-gold" />
+              <ImagePlus className="h-8 w-8 text-accent" />
               <span className="text-sm text-muted">Subí el screenshot del bracket (JPG o PNG)</span>
             </>
           )}
@@ -175,8 +175,8 @@ export function HistoricalForm({
         <SpotPicker label="🥉 Tercero (opcional)" spot={third} onChange={setThird} options={options} optional />
       </div>
       <p className="text-xs text-faint">Los stickers nuevos quedan en el catálogo, así se pueden volver a usar y suman al Hall of Fame.</p>
-      {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-      {ok && <p className="text-sm text-green-300">{ok}</p>}
+      {error && <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+      {ok && <p className="text-sm text-success">{ok}</p>}
       <button className="btn-primary" disabled={pending}>
         {pending ? "Guardando…" : values ? "Guardar cambios" : "Cargar edición"}
       </button>

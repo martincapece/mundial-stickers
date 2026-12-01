@@ -13,8 +13,8 @@ export function Podium({ champion, runnerUp, third }: { champion: PodiumSticker;
           <StickerImg src={s.full ?? s.thumb} name={s.name} size={size} className="checker" />
         </div>
         <div className="mt-2 text-2xl">{medal}</div>
-        <div className={`display max-w-[9rem] text-lg ${place === 1 ? "text-gold" : ""}`}>{s.name}</div>
-        <div className="text-[11px] font-bold uppercase tracking-wider text-faint">{label}</div>
+        <div className={`display max-w-[9rem] text-lg ${place === 1 ? "text-trophy" : ""}`}>{s.name}</div>
+        <div className="text-[11px] font-bold text-faint">{label}</div>
       </div>
     );
   };
