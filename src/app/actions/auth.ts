@@ -5,6 +5,7 @@ import { requireViewer } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import { str } from "@/lib/form";
 import { createSession, destroySession } from "@/lib/session";
+import { invalidateAll } from "@/server/invalidate";
 import { acceptInvite, changePassword, updateProfile, verifyLogin } from "@/server/people";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -31,6 +32,7 @@ export async function acceptInviteAction(_prev: FormState, formData: FormData): 
   if (password !== str(formData, "confirm")) return { error: "Las contraseñas no coinciden." };
   try {
     await createSession(await acceptInvite(str(formData, "token"), password));
+    invalidateAll();
   } catch (err) {
     if (err instanceof AppError) return { error: err.message };
     throw err;
@@ -49,6 +51,7 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   if (next !== str(formData, "confirm")) return { error: "Las contraseñas nuevas no coinciden." };
   try {
     await changePassword(viewer.id, str(formData, "current"), next);
+    invalidateAll();
     return { ok: "Contraseña actualizada." };
   } catch (err) {
     if (err instanceof AppError) return { error: err.message };
@@ -64,6 +67,7 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
       avatarEmoji: str(formData, "avatarEmoji") || null,
       avatarColor: str(formData, "avatarColor"),
     });
+    invalidateAll();
     return { ok: "Perfil guardado." };
   } catch (err) {
     if (err instanceof AppError) return { error: err.message };

@@ -9,10 +9,11 @@ import { Confetti, Podium } from "@/components/podium";
 import { ShareImageButton } from "@/components/share-buttons";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
-import { getPodium, getTournamentBySlug, getTournamentView, type RoundView } from "@/server/queries";
+import { cachedPodium, cachedTournamentBySlug, cachedTournamentView } from "@/server/cached";
+import type { RoundView } from "@/server/queries";
 
 export async function generateMetadata({ params }: PageProps<"/mundial/[slug]">): Promise<Metadata> {
-  const t = await getTournamentBySlug((await params).slug);
+  const t = await cachedTournamentBySlug((await params).slug);
   return { title: t ? `${t.name} (${t.year})` : "Mundial" };
 }
 
@@ -36,7 +37,7 @@ const STATUS_TEXT = {
 
 export default async function MundialPage({ params }: PageProps<"/mundial/[slug]">) {
   const { slug } = await params;
-  const [t, viewer] = await Promise.all([getTournamentBySlug(slug), getViewer()]);
+  const [t, viewer] = await Promise.all([cachedTournamentBySlug(slug), getViewer()]);
   if (!t || ((t.status === "draft" || (t.kind === "historical_detailed" && t.status !== "finished")) && !viewer?.isAdmin)) notFound();
 
   const adminLink = viewer?.isAdmin ? (
@@ -46,7 +47,7 @@ export default async function MundialPage({ params }: PageProps<"/mundial/[slug]
   ) : null;
 
   if (t.kind === "historical_photo") {
-    const podium = await getPodium(t);
+    const podium = await cachedPodium(t.id);
     return (
       <div>
         <PageHeader kicker={`Edición ${t.year}`} title={t.name} subtitle={t.description} actions={adminLink} />
@@ -65,9 +66,8 @@ export default async function MundialPage({ params }: PageProps<"/mundial/[slug]
     );
   }
 
-  const view = await getTournamentView(t, viewer);
   const finished = t.status === "finished";
-  const podium = finished ? await getPodium(t) : null;
+  const [view, podium] = await Promise.all([cachedTournamentView(t, viewer), finished ? cachedPodium(t.id) : Promise.resolve(null)]);
   const size = posterSize(view);
   const rounds = [...view.mainRounds];
   if (view.thirdPlace) rounds.splice(rounds.length - 1, 0, view.thirdPlace);

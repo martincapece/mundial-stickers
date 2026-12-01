@@ -1,8 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getViewer } from "@/lib/auth";
 import { AppError, runAction } from "@/lib/errors";
+import { invalidateAll } from "@/server/invalidate";
 import { castVote, removeVote } from "@/server/play";
 
 async function voter() {
@@ -15,7 +15,7 @@ export async function voteAction(matchId: number, entryId: number) {
   return runAction(async () => {
     const v = await voter();
     const r = await castVote(v.id, matchId, entryId);
-    revalidatePath("/", "layout");
+    invalidateAll();
     return r;
   });
 }
@@ -24,6 +24,6 @@ export async function removeVoteAction(matchId: number) {
   return runAction(async () => {
     const v = await voter();
     await removeVote(v.id, matchId);
-    revalidatePath("/", "layout");
+    invalidateAll();
   });
 }

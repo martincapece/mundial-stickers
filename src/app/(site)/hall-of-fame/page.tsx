@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, PageHeader, StickerImg } from "@/components/ui";
-import { getHistory, getStickerStats } from "@/server/queries";
+import { cachedHistory, cachedStickerStats } from "@/server/cached";
 
 export const metadata: Metadata = { title: "Hall of Fame" };
 
 export default async function HallOfFamePage() {
-  const [history, stats] = await Promise.all([getHistory(), getStickerStats()]);
+  const [history, stats] = await Promise.all([cachedHistory(), cachedStickerStats()]);
   const champions = history.filter((h) => h.tournament.status === "finished" && h.champion);
   const ranking = stats
     .filter((s) => s.played > 0)

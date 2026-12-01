@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, PageHeader, StickerImg } from "@/components/ui";
-import { getHistory } from "@/server/queries";
+import { cachedHistory } from "@/server/cached";
 
 export const metadata: Metadata = { title: "Historia" };
 
 const STATUS = { ready: "Por arrancar", in_progress: "En juego", finished: "Finalizado", cancelled: "Cancelado", draft: "" } as const;
 
 export default async function HistoryPage() {
-  const history = await getHistory();
+  const history = await cachedHistory();
   return (
     <div>
       <PageHeader kicker="Todas las ediciones" title="Historia del Mundial" />

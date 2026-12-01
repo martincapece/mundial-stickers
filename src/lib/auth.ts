@@ -1,9 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { db } from "@/db/client";
-import { people } from "@/db/schema";
+import { cachedSessionPerson } from "@/server/cached";
 import { readSession } from "./session";
 
 export type Viewer = {
@@ -19,7 +17,7 @@ export type Viewer = {
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const session = await readSession();
   if (!session) return null;
-  const [p] = await db.select().from(people).where(eq(people.id, session.uid)).limit(1);
+  const p = await cachedSessionPerson(session.uid);
   if (!p || !p.active || !p.username || p.sessionVersion !== session.ver) return null;
   return {
     id: p.id,

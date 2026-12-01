@@ -5,11 +5,11 @@ import { Confetti, Podium } from "@/components/podium";
 import { ShareImageButton } from "@/components/share-buttons";
 import { EmptyState, Notice } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
-import { getFeaturedTournament, getHistory, getPodium, getTournamentView } from "@/server/queries";
+import { cachedFeaturedTournament, cachedHistory, cachedPodium, cachedTournamentView } from "@/server/cached";
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
-  const [viewer, featured] = await Promise.all([getViewer(), getFeaturedTournament()]);
+  const [viewer, featured] = await Promise.all([getViewer(), cachedFeaturedTournament()]);
 
   if (!featured) {
     return (
@@ -27,7 +27,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   const t = featured;
   const played = t.kind !== "historical_photo";
-  const view = played ? await getTournamentView(t, viewer) : null;
+  const finished = t.status === "finished";
+  // Todo en paralelo: vista, podio e historia.
+  const [view, podium, fullHistory] = await Promise.all([
+    played ? cachedTournamentView(t, viewer) : Promise.resolve(null),
+    finished ? cachedPodium(t.id) : Promise.resolve(null),
+    cachedHistory(),
+  ]);
   const allMatches = view?.rounds.flatMap((r) => r.matches) ?? [];
   const open = allMatches.filter((m) => m.status === "open");
   const pending = open.filter((m) => m.myVote === null);
@@ -37,9 +43,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         .filter((r) => r.matches.some((m) => m.status === "published" && !m.isBye))
         .sort((a, b) => b.number - a.number)[0]
     : undefined;
-  const finished = t.status === "finished";
-  const podium = finished ? await getPodium(t) : null;
-  const history = (await getHistory()).filter((h) => h.tournament.id !== t.id && h.champion).slice(0, 3);
+  const history = fullHistory.filter((h) => h.tournament.id !== t.id && h.champion).slice(0, 3);
 
   return (
     <div className="space-y-8">

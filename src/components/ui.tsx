@@ -141,3 +141,8 @@ export function AvatarStack({ voters, max = 5 }: { voters: Chip[]; max?: number 
     </span>
   );
 }
+
+/** Bloque gris animado para las pantallas de carga. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded-xl bg-surface-2 ${className}`} />;
+}

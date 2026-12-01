@@ -4,18 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Notice, StatusPill, StickerImg, VoterList } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
-import { getTournamentById, getTournamentView, type EntryView, type MatchView } from "@/server/queries";
-import { db } from "@/db/client";
-import { matches } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { cachedMatchTournamentId, cachedTournamentById, cachedTournamentView } from "@/server/cached";
+import type { EntryView, MatchView } from "@/server/queries";
 import { VotePanel } from "./vote-panel";
 
 async function load(id: number) {
   if (!Number.isInteger(id)) return null;
-  const [m] = await db.select({ tournamentId: matches.tournamentId }).from(matches).where(eq(matches.id, id)).limit(1);
-  if (!m) return null;
-  const t = await getTournamentById(m.tournamentId);
-  return t;
+  const tournamentId = await cachedMatchTournamentId(id);
+  return tournamentId === null ? null : cachedTournamentById(tournamentId);
 }
 
 export async function generateMetadata({ params }: PageProps<"/cruce/[id]">): Promise<Metadata> {
@@ -44,7 +40,7 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
   const id = Number((await params).id);
   const [t, viewer] = await Promise.all([load(id), getViewer()]);
   if (!t || (t.status === "draft" && !viewer?.isAdmin)) notFound();
-  const view = await getTournamentView(t, viewer);
+  const view = await cachedTournamentView(t, viewer);
   const round = view.rounds.find((r) => r.matches.some((m) => m.id === id))!;
   const m = round.matches.find((x) => x.id === id) as MatchView;
 

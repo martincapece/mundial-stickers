@@ -109,28 +109,22 @@ export async function getTournamentById(id: number) {
   return t ?? null;
 }
 
-export async function getTournamentView(t: Tournament, viewer: Viewer | null): Promise<TournamentView> {
+/** Datos crudos de una edición que NO dependen de quién mira (se pueden cachear). */
+export async function loadTournamentData(t: Tournament) {
   const [roundRows, matchRows, entryRows, voterRows] = await Promise.all([
     db.select().from(rounds).where(eq(rounds.tournamentId, t.id)).orderBy(asc(rounds.number), asc(rounds.isThirdPlace)),
     db.select().from(matches).where(eq(matches.tournamentId, t.id)).orderBy(asc(matches.position)),
     getTournamentEntries(t.id),
     db.select({ personId: tournamentVoters.personId }).from(tournamentVoters).where(eq(tournamentVoters.tournamentId, t.id)),
   ]);
-
   const matchIds = matchRows.map((m) => m.id);
-  const [voteCounts, myVotes, voterNames] = await Promise.all([
+  const [voteCounts, voterNames] = await Promise.all([
     matchIds.length
       ? db
           .select({ matchId: votes.matchId, entryId: votes.entryId, n: sql<number>`count(*)::int` })
           .from(votes)
           .where(inArray(votes.matchId, matchIds))
           .groupBy(votes.matchId, votes.entryId)
-      : Promise.resolve([]),
-    viewer && matchIds.length
-      ? db
-          .select({ matchId: votes.matchId, entryId: votes.entryId })
-          .from(votes)
-          .where(and(eq(votes.personId, viewer.id), inArray(votes.matchId, matchIds)))
       : Promise.resolve([]),
     // Sólo se leen los nombres si la edición tiene votos públicos.
     t.showVoters && matchIds.length
@@ -149,7 +143,31 @@ export async function getTournamentView(t: Tournament, viewer: Viewer | null): P
           .orderBy(asc(people.displayName))
       : Promise.resolve([]),
   ]);
+  return { roundRows, matchRows, entryRows, voterIds: voterRows.map((v) => v.personId), voteCounts, voterNames };
+}
 
+export type TournamentData = Awaited<ReturnType<typeof loadTournamentData>>;
+
+/** Los votos de una persona en una edición (lo único personal de la vista). */
+export async function loadMyVotes(tournamentId: number, personId: number) {
+  return db
+    .select({ matchId: votes.matchId, entryId: votes.entryId })
+    .from(votes)
+    .innerJoin(matches, eq(matches.id, votes.matchId))
+    .where(and(eq(votes.personId, personId), eq(matches.tournamentId, tournamentId)));
+}
+
+/**
+ * Arma la vista que ve cada uno, aplicando las reglas de visibilidad.
+ * Los datos crudos pueden venir de la caché: el filtrado se hace siempre acá, por pedido.
+ */
+export function buildTournamentView(
+  t: Tournament,
+  data: TournamentData,
+  viewer: Viewer | null,
+  myVotes: { matchId: number; entryId: number }[],
+): TournamentView {
+  const { roundRows, matchRows, entryRows, voterIds, voteCounts, voterNames } = data;
   const entryById = new Map<number, EntryView>(entryRows.map((e) => [e.id, e]));
   const isAdmin = viewer?.isAdmin ?? false;
 
@@ -212,10 +230,16 @@ export async function getTournamentView(t: Tournament, viewer: Viewer | null): P
     rounds: roundViews,
     mainRounds: roundViews.filter((r) => !r.isThirdPlace),
     thirdPlace: roundViews.find((r) => r.isThirdPlace) ?? null,
-    voterCount: voterRows.length,
-    isVoter: viewer ? voterRows.some((v) => v.personId === viewer.id) : false,
+    voterCount: voterIds.length,
+    isVoter: viewer ? voterIds.includes(viewer.id) : false,
     entries: entryRows,
   };
+}
+
+/** Vista sin caché (la usan los tests y el panel cuando hace falta el dato al instante). */
+export async function getTournamentView(t: Tournament, viewer: Viewer | null): Promise<TournamentView> {
+  const [data, myVotes] = await Promise.all([loadTournamentData(t), viewer ? loadMyVotes(t.id, viewer.id) : Promise.resolve([])]);
+  return buildTournamentView(t, data, viewer, myVotes);
 }
 
 /** La edición que se muestra en la portada: la que está en curso, o la próxima, o la última jugada. */

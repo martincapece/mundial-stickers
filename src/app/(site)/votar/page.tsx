@@ -3,18 +3,18 @@ import Link from "next/link";
 import { MatchCard } from "@/components/match-card";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { requireViewer } from "@/lib/auth";
-import { getFeaturedTournament, getTournamentView } from "@/server/queries";
+import { cachedFeaturedTournament, cachedTournamentView } from "@/server/cached";
 
 export const metadata: Metadata = { title: "Votar" };
 
 export default async function VotePage({ searchParams }: PageProps<"/votar">) {
   const viewer = await requireViewer("/votar");
   const tab = (await searchParams).tab === "votados" ? "votados" : "pendientes";
-  const t = await getFeaturedTournament();
+  const t = await cachedFeaturedTournament();
   if (!t || t.kind !== "played" || t.status === "draft") {
     return <EmptyState emoji="🗳️" title="No hay votaciones" />;
   }
-  const view = await getTournamentView(t, viewer);
+  const view = await cachedTournamentView(t, viewer);
   const withRound = view.rounds.flatMap((r) => r.matches.map((m) => ({ m, round: r })));
   const pending = withRound.filter(({ m }) => m.status === "open" && m.myVote === null);
   const voted = withRound.filter(({ m }) => m.myVote !== null).reverse();

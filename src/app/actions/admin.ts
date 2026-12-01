@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { AppError, runAction } from "@/lib/errors";
@@ -8,9 +7,10 @@ import { file, int, optStr, str } from "@/lib/form";
 import * as peopleSvc from "@/server/people";
 import * as play from "@/server/play";
 import * as stickerSvc from "@/server/stickers";
+import { invalidateAll } from "@/server/invalidate";
 import * as tour from "@/server/tournaments";
 
-const refresh = () => revalidatePath("/", "layout");
+const refresh = () => invalidateAll();
 
 /* ───────────── Personas ───────────── */
 
@@ -51,6 +51,7 @@ export async function revokeSessionsAction(id: number) {
   return runAction(async () => {
     const admin = await requireAdmin();
     await peopleSvc.revokeSessions(admin.id, id);
+    refresh();
   }, "Sesiones cerradas.");
 }
 
@@ -58,6 +59,7 @@ export async function setPasswordAction(id: number, password: string) {
   return runAction(async () => {
     const admin = await requireAdmin();
     await peopleSvc.setPasswordByAdmin(admin.id, id, password);
+    refresh();
   }, "Contraseña cambiada. Ya puede entrar con la nueva.");
 }
 
