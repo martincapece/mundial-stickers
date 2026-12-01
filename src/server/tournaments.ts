@@ -1,0 +1,476 @@
+import "server-only";
+import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { db, type DB } from "@/db/client";
+import { entries, matches, people, rounds, stickers, tournaments, tournamentVoters, type Tournament } from "@/db/schema";
+import {
+  bracketSizeFor,
+  describeSlotError,
+  MAX_ENTRIES,
+  MIN_ENTRIES,
+  nextOf,
+  placeEntries,
+  roundSpecs,
+  validateSlots,
+} from "@/domain/bracket";
+import { newSeed, shuffle } from "@/domain/draw";
+import { AppError } from "@/lib/errors";
+import { audit } from "./audit";
+import { processPoster } from "./images";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+export async function loadTournament(tx: Tx | DB, id: number, lock = false): Promise<Tournament> {
+  const q = tx.select().from(tournaments).where(eq(tournaments.id, id)).limit(1);
+  const [t] = lock ? await q.for("update") : await q;
+  if (!t) throw new AppError("NOT_FOUND", "No existe esa edición.");
+  return t;
+}
+
+function assertDraft(t: Tournament) {
+  if (t.status !== "draft") throw new AppError("NOT_DRAFT", "El bracket ya está confirmado. Volvé la edición a borrador para cambiarlo.");
+}
+
+async function uniqueSlug(tx: Tx, year: number, excludeId?: number) {
+  for (let i = 1; i < 50; i++) {
+    const slug = i === 1 ? String(year) : `${year}-${i}`;
+    const [taken] = await tx
+      .select({ id: tournaments.id })
+      .from(tournaments)
+      .where(excludeId ? and(eq(tournaments.slug, slug), ne(tournaments.id, excludeId)) : eq(tournaments.slug, slug))
+      .limit(1);
+    if (!taken) return slug;
+  }
+  throw new AppError("SLUG", "No pude generar la dirección de la edición.");
+}
+
+export type TournamentInput = {
+  name: string;
+  year: number;
+  editionNumber: number | null;
+  description: string | null;
+  liveResults: boolean;
+  /** Mostrar quién votó a quién. */
+  showVoters?: boolean;
+  /** Edición anterior cargada cruce por cruce (sin votación). */
+  historical?: boolean;
+};
+
+function checkInput(input: TournamentInput) {
+  if (!input.name.trim()) throw new AppError("REQUIRED", "Poné un nombre.");
+  if (!Number.isInteger(input.year) || input.year < 2000 || input.year > 2100) throw new AppError("INVALID_YEAR", "Año inválido.");
+}
+
+export async function createTournament(actorId: number, input: TournamentInput) {
+  checkInput(input);
+  return db.transaction(async (tx) => {
+    const slug = await uniqueSlug(tx, input.year);
+    const [t] = await tx
+      .insert(tournaments)
+      .values({
+        slug,
+        name: input.name.trim(),
+        year: input.year,
+        editionNumber: input.editionNumber,
+        description: input.description,
+        liveResults: input.historical ? false : input.liveResults,
+        showVoters: input.historical ? false : Boolean(input.showVoters),
+        kind: input.historical ? "historical_detailed" : "played",
+      })
+      .returning();
+    // Padrón por defecto: todas las personas activas que pueden loguearse (no aplica a las históricas).
+    const voters = input.historical
+      ? []
+      : await tx
+      .select({ id: people.id })
+      .from(people)
+      .where(and(eq(people.active, true), isNotNull(people.username)));
+    if (voters.length) await tx.insert(tournamentVoters).values(voters.map((v) => ({ tournamentId: t.id, personId: v.id })));
+    await audit(tx, { actorId, action: "tournament.create", entityType: "tournament", entityId: t.id, tournamentId: t.id, after: input });
+    return t;
+  });
+}
+
+export async function updateTournament(actorId: number, id: number, input: TournamentInput) {
+  checkInput(input);
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    const slug = t.year !== input.year ? await uniqueSlug(tx, input.year, id) : t.slug;
+    await tx
+      .update(tournaments)
+      .set({
+        name: input.name.trim(),
+        year: input.year,
+        slug,
+        editionNumber: input.editionNumber,
+        description: input.description,
+        liveResults: input.liveResults,
+        showVoters: Boolean(input.showVoters),
+      })
+      .where(eq(tournaments.id, id));
+    await audit(tx, {
+      actorId,
+      action: "tournament.update",
+      entityType: "tournament",
+      entityId: id,
+      tournamentId: id,
+      before: { name: t.name, year: t.year, liveResults: t.liveResults, showVoters: t.showVoters },
+      after: input,
+    });
+  });
+}
+
+/** Inscribe exactamente estos stickers. Cambiar la lista borra el bracket armado. */
+export async function setEntries(id: number, stickerIds: number[]) {
+  const unique = [...new Set(stickerIds)];
+  if (unique.length > MAX_ENTRIES) throw new AppError("SIZE_OUT_OF_RANGE", `Máximo ${MAX_ENTRIES} stickers.`);
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    assertDraft(t);
+    const current = await tx.select().from(entries).where(eq(entries.tournamentId, id));
+    const keep = new Set(unique);
+    const toRemove = current.filter((e) => !keep.has(e.stickerId)).map((e) => e.id);
+    const existing = new Set(current.map((e) => e.stickerId));
+    const toAdd = unique.filter((s) => !existing.has(s));
+    if (toRemove.length) await tx.delete(entries).where(inArray(entries.id, toRemove));
+    if (toAdd.length) {
+      const rows = await tx
+        .select({ id: stickers.id, name: stickers.name, imageId: stickers.currentImageId })
+        .from(stickers)
+        .where(inArray(stickers.id, toAdd));
+      await tx
+        .insert(entries)
+        .values(rows.map((s) => ({ tournamentId: id, stickerId: s.id, displayName: s.name, imageId: s.imageId })));
+    }
+    const count = unique.length;
+    await tx.update(entries).set({ slot: null }).where(eq(entries.tournamentId, id));
+    await tx
+      .update(tournaments)
+      .set({
+        bracketSize: count >= MIN_ENTRIES ? bracketSizeFor(count) : null,
+        drawMethod: null,
+        drawSeed: null,
+      })
+      .where(eq(tournaments.id, id));
+  });
+}
+
+export async function setVoters(actorId: number, id: number, personIds: number[]) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    if (t.status === "finished" || t.status === "cancelled") throw new AppError("CLOSED", "La edición ya terminó.");
+    const before = await tx.select({ id: tournamentVoters.personId }).from(tournamentVoters).where(eq(tournamentVoters.tournamentId, id));
+    await tx.delete(tournamentVoters).where(eq(tournamentVoters.tournamentId, id));
+    const unique = [...new Set(personIds)];
+    if (unique.length) await tx.insert(tournamentVoters).values(unique.map((personId) => ({ tournamentId: id, personId })));
+    await audit(tx, {
+      actorId,
+      action: "tournament.voters",
+      entityType: "tournament",
+      entityId: id,
+      tournamentId: id,
+      before: before.map((b) => b.id),
+      after: unique,
+    });
+  });
+}
+
+async function writeSlots(tx: Tx, tournamentId: number, slots: (number | null)[]) {
+  await tx.update(entries).set({ slot: null }).where(eq(entries.tournamentId, tournamentId));
+  for (let slot = 0; slot < slots.length; slot++) {
+    const entryId = slots[slot];
+    if (entryId !== null) await tx.update(entries).set({ slot }).where(eq(entries.id, entryId));
+  }
+}
+
+async function readSlots(tx: Tx, t: Tournament) {
+  const list = await tx.select().from(entries).where(eq(entries.tournamentId, t.id)).orderBy(asc(entries.id));
+  const size = t.bracketSize ?? 0;
+  const slots: (number | null)[] = Array.from({ length: size }, () => null);
+  for (const e of list) if (e.slot !== null && e.slot < size) slots[e.slot] = e.id;
+  return { list, slots };
+}
+
+export async function drawBracket(actorId: number, id: number, seed = newSeed()) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    assertDraft(t);
+    const { list } = await readSlots(tx, t);
+    if (list.length < MIN_ENTRIES) throw new AppError("SIZE_OUT_OF_RANGE", `Inscribí al menos ${MIN_ENTRIES} stickers.`);
+    const size = bracketSizeFor(list.length);
+    const order = shuffle(
+      list.map((e) => e.id),
+      seed,
+    );
+    await writeSlots(tx, id, placeEntries(order, size));
+    await tx.update(tournaments).set({ bracketSize: size, drawMethod: "random", drawSeed: seed }).where(eq(tournaments.id, id));
+    await audit(tx, { actorId, action: "tournament.draw", entityType: "tournament", entityId: id, tournamentId: id, after: { seed } });
+  });
+}
+
+export async function clearBracket(id: number) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    assertDraft(t);
+    await tx.update(entries).set({ slot: null }).where(eq(entries.tournamentId, id));
+    await tx.update(tournaments).set({ drawMethod: "manual", drawSeed: null }).where(eq(tournaments.id, id));
+  });
+}
+
+/** Intercambia el contenido de dos lugares del bracket (un sticker o un BYE). */
+export async function swapSlots(id: number, a: number, b: number) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    assertDraft(t);
+    const size = t.bracketSize ?? 0;
+    if (![a, b].every((s) => Number.isInteger(s) && s >= 0 && s < size) || a === b) {
+      throw new AppError("INVALID_SLOT", "Lugar inválido.");
+    }
+    const { slots } = await readSlots(tx, t);
+    [slots[a], slots[b]] = [slots[b], slots[a]];
+    await writeSlots(tx, id, slots);
+    if (t.drawMethod === "random") await tx.update(tournaments).set({ drawMethod: "random_edited" }).where(eq(tournaments.id, id));
+  });
+}
+
+/** Ubica un sticker en un lugar. Si estaba ocupado, el que estaba pasa al lugar viejo del sticker (o queda sin ubicar). */
+export async function placeEntry(id: number, entryId: number, slot: number) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    assertDraft(t);
+    const size = t.bracketSize ?? 0;
+    if (!Number.isInteger(slot) || slot < 0 || slot >= size) throw new AppError("INVALID_SLOT", "Lugar inválido.");
+    const { list, slots } = await readSlots(tx, t);
+    const entry = list.find((e) => e.id === entryId);
+    if (!entry) throw new AppError("NOT_FOUND", "Ese sticker no está inscripto.");
+    const from = slots.indexOf(entryId);
+    const occupant = slots[slot];
+    slots[slot] = entryId;
+    if (from >= 0) slots[from] = occupant;
+    await writeSlots(tx, id, slots);
+    await tx
+      .update(tournaments)
+      .set({ drawMethod: t.drawMethod === "random" || t.drawMethod === "random_edited" ? "random_edited" : "manual" })
+      .where(eq(tournaments.id, id));
+  });
+}
+
+export async function unplaceSlot(id: number, slot: number) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    assertDraft(t);
+    const { slots } = await readSlots(tx, t);
+    if (slot < 0 || slot >= slots.length) throw new AppError("INVALID_SLOT", "Lugar inválido.");
+    slots[slot] = null;
+    await writeSlots(tx, id, slots);
+  });
+}
+
+/** Confirma el bracket: genera todas las rondas y cruces y resuelve los BYE. */
+export async function confirmBracket(actorId: number, id: number) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    assertDraft(t);
+    const { list, slots } = await readSlots(tx, t);
+    if (list.length < MIN_ENTRIES) throw new AppError("SIZE_OUT_OF_RANGE", `Inscribí al menos ${MIN_ENTRIES} stickers.`);
+    const size = bracketSizeFor(list.length);
+    if (t.bracketSize !== size) throw new AppError("BRACKET_INCOMPLETE", "El bracket no está armado. Sorteá o ubicá los stickers.");
+    const names = new Map(list.map((e) => [e.id, e.displayName]));
+    const errors = validateSlots(
+      slots,
+      list.map((e) => e.id),
+      size,
+    );
+    if (errors.length) {
+      throw new AppError("BRACKET_INCOMPLETE", describeSlotError(errors[0], (i) => names.get(i) ?? "un sticker"));
+    }
+    const [{ voters }] = await tx
+      .select({ voters: sql<number>`count(*)::int` })
+      .from(tournamentVoters)
+      .where(eq(tournamentVoters.tournamentId, id));
+    if (voters === 0 && t.kind === "played") throw new AppError("NO_VOTERS", "El padrón está vacío: agregá a quienes votan.");
+
+    const specs = roundSpecs(size);
+    const total = specs.length;
+    const roundIds = new Map<number, number>();
+    for (const spec of specs) {
+      const [r] = await tx.insert(rounds).values({ tournamentId: id, number: spec.number, name: spec.name }).returning();
+      roundIds.set(spec.number, r.id);
+    }
+    // De la final hacia atrás, para conocer el id del cruce siguiente.
+    const matchIds = new Map<string, number>();
+    const key = (r: number, p: number) => `${r}:${p}`;
+    for (let r = total; r >= 1; r--) {
+      const spec = specs[r - 1];
+      const values = Array.from({ length: spec.matchCount }, (_, p) => {
+        const next = nextOf(r, p, total);
+        const a = r === 1 ? slots[2 * p] : null;
+        const b = r === 1 ? slots[2 * p + 1] : null;
+        return {
+          tournamentId: id,
+          roundId: roundIds.get(r)!,
+          position: p,
+          entryAId: a,
+          entryBId: b,
+          nextMatchId: next ? matchIds.get(key(next.round, next.position))! : null,
+          nextSlot: next?.slot ?? null,
+          status: (r === 1 && a !== null && b !== null ? "ready" : "waiting") as "ready" | "waiting",
+        };
+      });
+      const inserted = await tx.insert(matches).values(values).returning({ id: matches.id, position: matches.position });
+      for (const m of inserted) matchIds.set(key(r, m.position), m.id);
+    }
+
+    // BYE: pasa directo y avanza.
+    const now = new Date();
+    const firstRound = await tx.select().from(matches).where(eq(matches.roundId, roundIds.get(1)!));
+    for (const m of firstRound) {
+      if (m.entryAId !== null && m.entryBId !== null) continue;
+      const winner = (m.entryAId ?? m.entryBId)!;
+      await tx
+        .update(matches)
+        .set({ status: "published", isBye: true, winnerEntryId: winner, resolution: "bye", decidedAt: now, publishedAt: now })
+        .where(eq(matches.id, m.id));
+      await advanceWinner(tx, m.nextMatchId, m.nextSlot, winner);
+    }
+
+    await tx.update(tournaments).set({ status: "ready", confirmedAt: now, bracketSize: size }).where(eq(tournaments.id, id));
+    await audit(tx, {
+      actorId,
+      action: "tournament.confirm",
+      entityType: "tournament",
+      entityId: id,
+      tournamentId: id,
+      after: { size, entries: list.length, drawMethod: t.drawMethod, seed: t.drawSeed },
+    });
+  });
+}
+
+/** Escribe el ganador en el cruce siguiente y lo deja "ready" si ya tiene a sus dos stickers. */
+export async function advanceWinner(tx: Tx, nextMatchId: number | null, slot: "a" | "b" | null, winner: number | null) {
+  if (nextMatchId === null || slot === null) return;
+  const [next] = await tx.select().from(matches).where(eq(matches.id, nextMatchId)).limit(1).for("update");
+  const a = slot === "a" ? winner : next.entryAId;
+  const b = slot === "b" ? winner : next.entryBId;
+  const status = next.status === "waiting" || next.status === "ready" ? (a !== null && b !== null ? "ready" : "waiting") : next.status;
+  await tx.update(matches).set({ entryAId: a, entryBId: b, status }).where(eq(matches.id, nextMatchId));
+}
+
+export async function revertToDraft(actorId: number, id: number) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    if (t.status !== "ready") throw new AppError("VOTING_STARTED", "Sólo se puede volver a borrador antes de lanzar la primera ronda.");
+    const [opened] = await tx
+      .select({ id: matches.id })
+      .from(matches)
+      .where(and(eq(matches.tournamentId, id), isNotNull(matches.openedAt)))
+      .limit(1);
+    if (opened) throw new AppError("VOTING_STARTED", "Ya se votó en esta edición.");
+    await tx.delete(matches).where(eq(matches.tournamentId, id));
+    await tx.delete(rounds).where(eq(rounds.tournamentId, id));
+    await tx.update(tournaments).set({ status: "draft", confirmedAt: null, thirdPlace: "undecided" }).where(eq(tournaments.id, id));
+    await audit(tx, { actorId, action: "tournament.revert", entityType: "tournament", entityId: id, tournamentId: id });
+  });
+}
+
+export async function cancelTournament(actorId: number, id: number, reason: string | null) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    if (t.status === "finished" || t.status === "cancelled") throw new AppError("CLOSED", "La edición ya terminó.");
+    await tx.update(tournaments).set({ status: "cancelled" }).where(eq(tournaments.id, id));
+    await audit(tx, { actorId, action: "tournament.cancel", entityType: "tournament", entityId: id, tournamentId: id, reason });
+  });
+}
+
+/** Borrar sólo se permite en borradores y en ediciones históricas (las jugadas se cancelan). */
+export async function deleteTournament(actorId: number, id: number) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    if (t.status !== "draft" && t.kind === "played") {
+      throw new AppError("NOT_DELETABLE", "Sólo se pueden borrar borradores. Esta edición se puede cancelar.");
+    }
+    await tx.delete(tournaments).where(eq(tournaments.id, id));
+    await audit(tx, { actorId, action: "tournament.delete", entityType: "tournament", entityId: id, before: { name: t.name, year: t.year } });
+  });
+}
+
+export type PodiumPick = { stickerId: number } | null;
+
+/** Edición histórica rápida: foto del bracket + podio. Queda finalizada. */
+export async function createHistoricalTournament(
+  actorId: number,
+  input: TournamentInput & { poster: File | null; championId: number; runnerUpId: number; thirdId: number | null },
+) {
+  checkInput(input);
+  if (input.championId === input.runnerUpId) throw new AppError("INVALID", "El campeón y el subcampeón tienen que ser distintos.");
+  const posterUrl = input.poster ? await processPoster(input.poster) : null;
+  return db.transaction(async (tx) => {
+    const slug = await uniqueSlug(tx, input.year);
+    const now = new Date();
+    const [t] = await tx
+      .insert(tournaments)
+      .values({
+        slug,
+        name: input.name.trim(),
+        year: input.year,
+        editionNumber: input.editionNumber,
+        description: input.description,
+        kind: "historical_photo",
+        posterUrl,
+        status: "finished",
+        championStickerId: input.championId,
+        runnerUpStickerId: input.runnerUpId,
+        thirdStickerId: input.thirdId,
+        confirmedAt: now,
+        startedAt: now,
+        finishedAt: now,
+      })
+      .returning();
+    await audit(tx, {
+      actorId,
+      action: "tournament.historical",
+      entityType: "tournament",
+      entityId: t.id,
+      tournamentId: t.id,
+      after: { name: t.name, year: t.year, championId: input.championId, runnerUpId: input.runnerUpId, thirdId: input.thirdId },
+    });
+    return t;
+  });
+}
+
+export async function updateHistoricalTournament(
+  actorId: number,
+  id: number,
+  input: TournamentInput & { poster: File | null; championId: number; runnerUpId: number; thirdId: number | null },
+) {
+  checkInput(input);
+  if (input.championId === input.runnerUpId) throw new AppError("INVALID", "El campeón y el subcampeón tienen que ser distintos.");
+  const posterUrl = input.poster ? await processPoster(input.poster) : null;
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    if (t.kind !== "historical_photo") throw new AppError("INVALID", "Esta edición no es histórica.");
+    const slug = t.year !== input.year ? await uniqueSlug(tx, input.year, id) : t.slug;
+    await tx
+      .update(tournaments)
+      .set({
+        name: input.name.trim(),
+        year: input.year,
+        slug,
+        editionNumber: input.editionNumber,
+        description: input.description,
+        posterUrl: posterUrl ?? t.posterUrl,
+        championStickerId: input.championId,
+        runnerUpStickerId: input.runnerUpId,
+        thirdStickerId: input.thirdId,
+      })
+      .where(eq(tournaments.id, id));
+    await audit(tx, {
+      actorId,
+      action: "tournament.update",
+      entityType: "tournament",
+      entityId: id,
+      tournamentId: id,
+      before: { championId: t.championStickerId, runnerUpId: t.runnerUpStickerId, thirdId: t.thirdStickerId },
+      after: { championId: input.championId, runnerUpId: input.runnerUpId, thirdId: input.thirdId },
+    });
+  });
+}
