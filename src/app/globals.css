@@ -96,6 +96,13 @@ body {
   font-family: var(--font-sans);
 }
 
+/* En compu, todo un poco más chico: el celular queda igual. */
+@media (min-width: 1024px) {
+  html {
+    font-size: 93.75%;
+  }
+}
+
 @utility card {
   @apply rounded-2xl border border-line bg-surface;
 }

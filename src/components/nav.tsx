@@ -22,7 +22,7 @@ export function TopBar({ viewer, bracketHref, pendingCount }: { viewer: NavViewe
   const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + "/"));
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
+      <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2">
           <span className="display truncate text-[15px]">Mundial PDM</span>
         </Link>
