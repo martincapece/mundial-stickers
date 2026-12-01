@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { removeVoteAction, voteAction } from "@/app/actions/vote";
+import { Duel, DuelTag } from "@/components/duel";
 import { StickerImg, VoterList } from "@/components/ui";
 
 type Side = { id: number; name: string; full: string | null; thumb: string | null };
@@ -71,12 +72,13 @@ export function VotePanel({
         onClick={() => choose(s.id)}
         disabled={!canVote}
         aria-pressed={mine}
-        className={`flex w-full flex-col rounded-[20px] border-2 bg-surface p-2 text-left transition ${
-          mine ? "border-accent" : "border-transparent"
+        className={`relative flex w-full flex-col rounded-[22px] border-2 bg-surface p-2 text-left transition ${
+          mine ? "border-accent" : "border-surface"
         } ${canVote ? "cursor-pointer active:scale-[0.98]" : "cursor-default"} ${bump === s.id ? "animate-vote" : ""}`}
         onAnimationEnd={() => setBump(null)}
       >
-        <StickerImg src={s.full ?? s.thumb} name={s.name} className="checker aspect-square w-full" rounded="rounded-xl" />
+        {mine && <DuelTag>Tu voto</DuelTag>}
+        <StickerImg src={s.full ?? s.thumb} name={s.name} className="checker aspect-square w-full" rounded="rounded-2xl" />
         <div className="flex items-baseline justify-between gap-2 px-1 pt-2">
           <span className="line-clamp-2 text-base font-bold leading-snug sm:text-lg">{s.name}</span>
           {count !== null && <span className={`text-lg font-bold tabular-nums ${mine ? "text-ink" : "text-muted"}`}>{count}</span>}
@@ -90,7 +92,7 @@ export function VotePanel({
           <div className={`px-1 pt-1 pb-1 text-sm ${mine ? "font-medium text-accent" : "text-muted"}`}>
             {mine ? (
               <span className="inline-flex items-center gap-1">
-                <Check className="h-4 w-4" /> Tu voto
+                <Check className="h-4 w-4" /> Votado
               </span>
             ) : vote !== null ? (
               "Tocá para cambiar"
@@ -105,10 +107,7 @@ export function VotePanel({
 
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-5">
-        {card(a, counts?.a ?? null, voters?.a ?? null)}
-        {card(b, counts?.b ?? null, voters?.b ?? null)}
-      </div>
+      <Duel a={card(a, counts?.a ?? null, voters?.a ?? null)} b={card(b, counts?.b ?? null, voters?.b ?? null)} />
 
       <div className="mt-5 flex flex-col items-center gap-3 text-center">
         {error && <p className="w-full rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
