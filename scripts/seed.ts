@@ -3,12 +3,12 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { db } from "../src/db/client";
 import { people } from "../src/db/schema";
-import { loadDemo } from "./demo";
+import { loadDemo } from "../src/server/demo";
 
 /**
  * Crea el admin inicial (ADMIN_USERNAME / ADMIN_PASSWORD) si no hay ninguno.
  *
- * Datos de prueba (ver scripts/demo.ts):
+ * Datos de prueba (ver src/server/demo.ts):
  * - En las versiones de prueba de Vercel (VERCEL_ENV=preview) se cargan solos.
  * - En local, con `npm run db:seed -- --demo`.
  * - En producción, nunca.
@@ -40,7 +40,7 @@ async function main() {
     }
     // En una versión de prueba, un error con los datos de ejemplo no debe frenar el deploy.
     try {
-      await loadDemo();
+      console.log(`· Versión de prueba: ${await loadDemo()}`);
     } catch (err) {
       console.error("· No se pudieron cargar los datos de prueba:", err);
     }
@@ -49,7 +49,7 @@ async function main() {
 
   if (process.argv.includes("--demo")) {
     if (!isLocal) throw new Error("Los datos de prueba sólo se cargan en la base local o en las versiones de prueba de Vercel");
-    await loadDemo();
+    console.log(`· ${await loadDemo()}`);
   }
 }
 

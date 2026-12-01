@@ -9,6 +9,7 @@ import * as play from "@/server/play";
 import * as stickerSvc from "@/server/stickers";
 import { invalidateAll } from "@/server/invalidate";
 import * as tour from "@/server/tournaments";
+import { loadDemo } from "@/server/demo";
 
 const refresh = () => invalidateAll();
 
@@ -346,4 +347,18 @@ export async function changeResultAction(matchId: number, newWinner: number, rea
     await play.changeResult(admin.id, matchId, newWinner, reason, confirmCascade);
     refresh();
   }, "Resultado cambiado.");
+}
+
+/* ───────────── Datos de prueba (nunca en producción) ───────────── */
+
+export async function loadDemoAction() {
+  return runAction(async () => {
+    await requireAdmin();
+    if (process.env.VERCEL_ENV === "production") {
+      throw new AppError("PRODUCTION", "Los datos de prueba no se cargan en la app real.");
+    }
+    const summary = await loadDemo();
+    refresh();
+    return summary;
+  });
 }

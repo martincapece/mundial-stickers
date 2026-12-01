@@ -3,17 +3,19 @@
  * (una con foto, una cargada cruce por cruce y una en juego con votos).
  * Usa los mismos servicios que la app, así que todo pasa por las reglas de verdad.
  *
- * Se corre con `tsx --conditions=react-server` (para poder importar los módulos "server-only").
+ * Se usa desde el seed (versiones de prueba de Vercel y local) y desde el botón
+ * "Cargar datos de prueba" del panel, que nunca aparece en producción.
  */
+import "server-only";
 import bcrypt from "bcryptjs";
 import { and, asc, eq, sql } from "drizzle-orm";
 import sharp from "sharp";
-import { db } from "../src/db/client";
-import { matches, people, rounds, tournaments } from "../src/db/schema";
-import { createRng } from "../src/domain/draw";
-import * as play from "../src/server/play";
-import { createSticker } from "../src/server/stickers";
-import * as tour from "../src/server/tournaments";
+import { db } from "@/db/client";
+import { matches, people, rounds, tournaments } from "@/db/schema";
+import { createRng } from "@/domain/draw";
+import * as play from "./play";
+import { createSticker } from "./stickers";
+import * as tour from "./tournaments";
 
 const PEOPLE = ["Titi", "Daro", "Juli", "Nico", "Fede", "Lucho", "Santi", "Tomi", "Pipe", "Rami", "Gonza", "Mati", "Leo"];
 const PEOPLE_COLORS = ["#ef4444", "#ec4899", "#a855f7", "#6366f1", "#3b82f6", "#06b6d4", "#10b981", "#84cc16", "#f97316", "#f5b301"];
@@ -104,14 +106,13 @@ async function decidePending(adminId: number, roundId: number) {
   }
 }
 
-export async function loadDemo() {
+export async function loadDemo(): Promise<string> {
   const [admin] = await db.select().from(people).where(eq(people.role, "admin")).limit(1);
   if (!admin) throw new Error("Primero tiene que existir el admin");
   const [{ n: existing }] = await db.select({ n: sql<number>`count(*)::int` }).from(tournaments);
   const [titi] = await db.select({ id: people.id }).from(people).where(eq(people.username, "titi")).limit(1);
   if (existing > 0 || titi) {
-    console.log("· Ya hay datos (ediciones o integrantes de prueba): no se cargan los de ejemplo.");
-    return;
+    return "Ya hay datos (ediciones o integrantes de prueba): no se cargan los de ejemplo.";
   }
 
   // Integrantes (contraseña "demo").
@@ -128,7 +129,7 @@ export async function loadDemo() {
     const s = await createSticker({ name, file: await stickerFile(name, STICKER_COLORS[i % STICKER_COLORS.length]) });
     stickerIds.push(s.id);
   }
-  console.log(`✓ ${PEOPLE.length} integrantes (contraseña "demo") y ${stickerIds.length} stickers`);
+
 
   // 2024: edición anterior con foto.
   await tour.createHistoricalTournament(admin.id, {
@@ -164,7 +165,7 @@ export async function loadDemo() {
       await play.recordHistoricalResult(admin.id, m.id, a >= b ? fresh.entryAId! : fresh.entryBId!, a, b);
     }
   }
-  console.log("✓ Ediciones anteriores: 2024 (foto) y 2025 (cruce por cruce)");
+
 
   // 2026: en juego. Primera ronda votada y publicada; octavos abiertos con votos a medias.
   const t26 = await tour.createTournament(admin.id, {
@@ -195,5 +196,5 @@ export async function loadDemo() {
     .select({ n: sql<number>`count(*)::int` })
     .from(matches)
     .where(and(eq(matches.roundId, r2.id), eq(matches.status, "open")));
-  console.log(`✓ Edición 2026 en juego: Dieciseisavos publicados, Octavos abiertos (${open[0].n} cruces para votar)`);
+  return `Listo: ${PEOPLE.length} integrantes (contraseña "demo"), ${stickerIds.length} stickers, ediciones 2024 y 2025 terminadas y 2026 en juego con ${open[0].n} cruces de octavos para votar.`;
 }

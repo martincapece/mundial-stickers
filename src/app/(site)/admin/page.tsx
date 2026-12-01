@@ -7,6 +7,10 @@ import { people, stickers } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { getFeaturedTournament, getTournamentView, listTournaments } from "@/server/queries";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { DemoLoader } from "./demo-loader";
+
+// Cargar los datos de prueba puede tardar (sube imágenes y simula votos).
+export const maxDuration = 300;
 
 export const metadata: Metadata = { title: "Panel" };
 
@@ -43,6 +47,7 @@ export default async function AdminHome() {
   return (
     <div className="space-y-6">
       <PageHeader kicker={`Hola, ${admin.displayName}`} title="Panel" />
+      {process.env.VERCEL_ENV !== "production" && all.length === 0 && <DemoLoader />}
 
       {live ? (
         <Link href={`/admin/ediciones/${live.id}`} className="card block p-5 hover:bg-surface-2">
