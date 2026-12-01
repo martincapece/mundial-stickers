@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MatchCard } from "@/components/match-card";
 import { Confetti, Podium } from "@/components/podium";
 import { ShareImageButton } from "@/components/share-buttons";
-import { EmptyState, Notice } from "@/components/ui";
+import { EmptyState, Notice, StickerImg } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
 import { LiveRefresher } from "@/components/live-refresher";
 import { cachedFeaturedTournament, cachedHistory, cachedPodium, cachedTournamentView } from "@/server/cached";
@@ -47,6 +47,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         .sort((a, b) => b.number - a.number)[0]
     : undefined;
   const history = fullHistory.filter((h) => h.tournament.id !== t.id && h.champion).slice(0, 3);
+  // Algunos de los que juegan, para la fila de figuritas del inicio (siempre los mismos, por nombre).
+  const faces = [...(view?.entries ?? [])].filter((e) => e.thumb).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 6);
 
   return (
     <div className="space-y-8">
@@ -60,7 +62,16 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             <span className="text-sm text-muted">Edición {t.year}</span>
             {publicView && <LiveRefresher slug={t.slug} live={isLive(publicView)} version={liveVersion(publicView)} />}
           </div>
-          <h1 className={`display mt-1 text-3xl sm:text-5xl ${finished ? "text-trophy" : ""}`}>{t.name}</h1>
+          <h1 className={`display mt-1 text-[1.9rem] sm:text-5xl ${finished ? "text-trophy" : ""}`}>{t.name}</h1>
+          {!finished && faces.length > 0 && (
+            <div className="mt-4 flex -space-x-3" aria-hidden>
+              {faces.map((e, i) => (
+                <span key={e.id} className={`rounded-2xl bg-surface-2 p-0.5 ring-2 ring-surface ${i % 2 ? "rotate-6" : "-rotate-6"}`}>
+                  <StickerImg src={e.thumb} name={e.name} size={48} cut />
+                </span>
+              ))}
+            </div>
+          )}
 
           {finished && podium ? (
             <div className="mt-8">
@@ -69,9 +80,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           ) : (
             <div className="mt-5 flex flex-col items-start gap-3">
               {currentRound && (
-                <div className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1 text-sm font-medium">
+                <div
+                  className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${
+                    currentRound.status === "open" ? "bg-sun text-on-sun" : "bg-surface-2"
+                  }`}
+                >
                   {currentRound.status === "open" ? (
-                    <span className="live-dot h-2 w-2 rounded-full bg-accent" />
+                    <span className="live-dot h-2 w-2 rounded-full bg-current" />
                   ) : (
                     <span className="h-2 w-2 rounded-full bg-accent" />
                   )}

@@ -33,7 +33,11 @@ export default async function HistoryPage() {
                   </div>
                 )}
               </div>
-              {champion && <StickerImg src={champion.thumb} name={champion.name} size={72} className="checker" />}
+              {champion && (
+                <span className="rotate-3 rounded-2xl bg-surface-2 p-1">
+                  <StickerImg src={champion.thumb} name={champion.name} size={68} cut />
+                </span>
+              )}
             </Link>
           ))}
         </div>

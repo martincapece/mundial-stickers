@@ -9,12 +9,12 @@ export function Podium({ champion, runnerUp, third }: { champion: PodiumSticker;
     const label = place === 1 ? "Campeón" : place === 2 ? "Subcampeón" : "Tercer puesto";
     return (
       <div className={`flex flex-col items-center text-center ${place === 1 ? "order-2" : place === 2 ? "order-1 mt-8" : "order-3 mt-12"}`}>
-        <div className={`figurita rounded-2xl p-2 ${place === 1 ? "figurita-gold" : ""}`}>
-          <StickerImg src={s.full ?? s.thumb} name={s.name} size={size} className="checker" />
+        <div className={`rounded-[26px] bg-surface-2 p-2 ${place === 1 ? "ring-[3px] ring-trophy" : ""} ${place === 2 ? "-rotate-3" : place === 3 ? "rotate-3" : ""}`}>
+          <StickerImg src={s.full ?? s.thumb} name={s.name} size={size} cut />
         </div>
         <div className="mt-2 text-2xl">{medal}</div>
-        <div className={`display max-w-[9rem] text-lg ${place === 1 ? "text-trophy" : ""}`}>{s.name}</div>
-        <div className="text-[11px] font-bold text-faint">{label}</div>
+        <div className={`display max-w-[9rem] text-[15px] leading-tight sm:text-lg ${place === 1 ? "text-trophy" : ""}`}>{s.name}</div>
+        <div className="mt-0.5 text-xs font-medium text-faint">{label}</div>
       </div>
     );
   };

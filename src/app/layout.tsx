@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Onest } from "next/font/google";
+import { Onest, Unbounded } from "next/font/google";
 import "./globals.css";
 
 const body = Onest({ variable: "--font-body", subsets: ["latin"] });
+const display = Unbounded({ variable: "--font-unbounded", subsets: ["latin"], weight: ["500", "700", "800"] });
 
 export const metadata: Metadata = {
   title: { default: "Mundial de Stickers PDM", template: "%s · Mundial PDM" },
@@ -14,8 +15,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#1b1e25" },
+    { media: "(prefers-color-scheme: light)", color: "#eef2f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1630" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -26,7 +27,7 @@ const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t=
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${body.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="es" className={`${body.variable} ${display.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

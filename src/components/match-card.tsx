@@ -20,7 +20,9 @@ function Side({
 }) {
   return (
     <div className={`flex items-center gap-3 px-3 py-2 ${state === "lose" ? "opacity-50" : ""}`}>
-      <StickerImg src={entry?.thumb} name={entry?.name ?? "A definir"} size={52} className="checker" />
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-surface-2">
+        <StickerImg src={entry?.thumb} name={entry?.name ?? "A definir"} size={52} cut />
+      </span>
       <div className="min-w-0 flex-1">
         <div className={`truncate text-[15px] leading-tight ${state === "win" ? "font-bold" : "font-medium"} ${entry ? "" : "text-faint"}`}>
           {entry?.name ?? "A definir"}
@@ -36,7 +38,7 @@ function Side({
           </div>
         )}
       </div>
-      {count !== null && <div className={`text-xl font-bold tabular-nums ${state === "win" ? "text-ink" : "text-muted"}`}>{count}</div>}
+      {count !== null && <div className={`score text-2xl ${state === "win" ? "text-ink" : "text-faint"}`}>{count}</div>}
       {state === "win" && (
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-on-accent" aria-label="Pasa de ronda">
           <Check className="h-3.5 w-3.5" />
@@ -53,7 +55,7 @@ export function MatchCard({ m, label, adminView = false, href }: { m: MatchView;
   const needsVote = m.status === "open" && !adminView && m.myVote === null;
   const body = (
     <div
-      className={`overflow-hidden rounded-2xl border bg-surface transition ${needsVote ? "border-accent/60" : "border-line"} ${
+      className={`overflow-hidden rounded-[22px] border bg-surface transition ${needsVote ? "border-accent ring-2 ring-accent/15" : "border-line"} ${
         clickable ? "hover:border-faint/50 active:scale-[0.99]" : ""
       }`}
     >
@@ -73,7 +75,11 @@ export function MatchCard({ m, label, adminView = false, href }: { m: MatchView;
       ) : (
         <div className="pb-1">
           <Side entry={m.a} count={m.votesA} state={stateOf(m.a)} mine={m.myVote !== null && m.myVote === m.a?.id} voters={m.votersA} />
-          <div className="mx-3 h-px bg-line" />
+          <div className="flex items-center gap-2 px-3" aria-hidden>
+            <span className="h-px flex-1 bg-line" />
+            <span className="score text-[10px] text-faint">vs</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
           <Side entry={m.b} count={m.votesB} state={stateOf(m.b)} mine={m.myVote !== null && m.myVote === m.b?.id} voters={m.votersB} />
         </div>
       )}

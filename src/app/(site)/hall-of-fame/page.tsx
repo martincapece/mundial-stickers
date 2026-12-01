@@ -24,7 +24,9 @@ export default async function HallOfFamePage() {
             <Link key={t.id} href={`/mundial/${t.slug}`} className="figurita figurita-gold flex flex-col items-center rounded-3xl p-5 text-center">
               <div className="text-xs font-bold text-muted">{t.name}</div>
               <div className="display text-4xl text-trophy">{t.year}</div>
-              <StickerImg src={champion!.full ?? champion!.thumb} name={champion!.name} size={150} className="checker mt-3" rounded="rounded-2xl" />
+              <span className="mt-3 rounded-[28px] bg-surface-2 p-2">
+                <StickerImg src={champion!.full ?? champion!.thumb} name={champion!.name} size={150} cut />
+              </span>
               <div className="mt-3 text-2xl">🏆</div>
               <div className="display text-2xl">{champion!.name}</div>
               <div className="mt-2 text-xs font-semibold text-faint">Campeón</div>
@@ -60,7 +62,9 @@ export default async function HallOfFamePage() {
                     <td className="px-3 py-2 font-bold text-faint">{i + 1}</td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
-                        <StickerImg src={s.thumb} name={s.name} size={32} className="checker" rounded="rounded-lg" />
+                        <span className="rounded-xl bg-surface-2 p-0.5">
+                          <StickerImg src={s.thumb} name={s.name} size={32} cut />
+                        </span>
                         <span className="truncate font-semibold">{s.name}</span>
                       </div>
                     </td>

@@ -82,7 +82,7 @@ export function LiveRefresher({ slug, live: initialLive, version }: { slug: stri
 
   if (!live) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/12 px-2.5 py-1 text-xs font-medium text-accent" role="status">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-sun px-2.5 py-1 text-xs font-medium text-on-sun" role="status">
       <span className="live-dot h-1.5 w-1.5 rounded-full bg-current" /> En vivo
     </span>
   );

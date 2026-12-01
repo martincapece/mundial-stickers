@@ -24,7 +24,7 @@ export function TopBar({ viewer, bracketHref, pendingCount }: { viewer: NavViewe
     <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-base font-bold">Mundial PDM</span>
+          <span className="display truncate text-[15px]">Mundial PDM</span>
         </Link>
         <nav className="ml-6 hidden items-center gap-1 md:flex">
           {items(bracketHref).map((it) => (
@@ -37,7 +37,7 @@ export function TopBar({ viewer, bracketHref, pendingCount }: { viewer: NavViewe
             >
               {it.label}
               {it.href === "/votar" && pendingCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-black text-on-accent">{pendingCount}</span>
+                <span className="ml-1.5 rounded-full bg-sun px-1.5 py-0.5 text-[10px] font-black text-on-sun">{pendingCount}</span>
               )}
             </Link>
           ))}
@@ -71,8 +71,8 @@ export function BottomBar({ bracketHref, pendingCount }: { bracketHref: string |
   const path = usePathname();
   const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + "/"));
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div className="mx-auto flex max-w-lg">
+    <nav className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 rounded-[22px] border border-line bg-surface/95 shadow-[0_8px_24px_rgb(19_32_59/0.12)] backdrop-blur md:hidden">
+      <div className="mx-auto flex max-w-lg px-1">
         {items(bracketHref).map((it) => {
           const on = active(it.href, it.exact);
           const Icon = it.icon;
@@ -80,12 +80,13 @@ export function BottomBar({ bracketHref, pendingCount }: { bracketHref: string |
             <Link
               key={it.href}
               href={it.href}
-              className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium ${on ? "text-accent" : "text-faint"}`}
+              className={`relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${on ? "text-ink" : "text-faint"}`}
             >
-              <Icon className="h-5 w-5" />
+              <Icon className={`h-5 w-5 ${on ? "text-accent" : ""}`} />
               {it.label}
+              {on && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-accent" aria-hidden />}
               {it.href === "/votar" && pendingCount > 0 && (
-                <span className="absolute right-[22%] top-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-black leading-4 text-on-accent">
+                <span className="absolute right-[22%] top-1 min-w-4 rounded-full bg-sun px-1 text-center text-[10px] font-black leading-4 text-on-sun">
                   {pendingCount}
                 </span>
               )}
