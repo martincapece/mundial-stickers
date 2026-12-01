@@ -16,6 +16,14 @@ export function nextDelay(live: boolean, failures: number) {
 }
 
 /**
+ * ¿Hay que recargar la página? Sólo si cambió lo que se ve y el modo en vivo está prendido,
+ * o se acaba de apagar en esta consulta (el último cambio, por ejemplo el campeón, igual se muestra).
+ */
+export function shouldRefresh(wasLive: boolean, live: boolean, version: string | null, current: string) {
+  return (live || wasLive) && version !== null && version !== current;
+}
+
+/**
  * Mantiene actualizada la página cuando el admin prendió el bracket en vivo.
  * - Pregunta a /api/live/<slug> (respuesta mínima y cacheada en la CDN).
  * - Sólo recarga la página si la huella cambió: sin cambios, no hay trabajo extra.
@@ -52,10 +60,13 @@ export function LiveRefresher({ slug, live: initialLive, version }: { slug: stri
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as { live: boolean; version: string | null };
         failures = 0;
+        // Si recién se apagó (por ejemplo, porque se publicó la final y hay campeón),
+        // igual se muestra ese último cambio: si no, la tele se quedaría sin ver al campeón.
+        const wasLive = liveRef.current;
         liveRef.current = data.live;
         setLive(data.live);
-        if (data.live && data.version && data.version !== versionRef.current) {
-          versionRef.current = data.version;
+        if (shouldRefresh(wasLive, data.live, data.version, versionRef.current)) {
+          versionRef.current = data.version!;
           router.refresh();
         }
       } catch {

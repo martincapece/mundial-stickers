@@ -1,0 +1,49 @@
+# Pruebas en cada push y en cada pull request.
+# - Lint, tipos, pruebas de dominio y de punta a punta (PGlite) y build.
+# - Pruebas de concurrencia contra un Postgres de verdad: los 14 votando a la vez,
+#   sentencias y cierres mientras llegan votos.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: pg
+          POSTGRES_DB: mundial
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SESSION_SECRET: ci-secret-solo-para-pruebas
+      DATABASE_URL: pglite:memory://
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Concurrencia contra Postgres real
+        run: npm run test:pg
+        env:
+          TEST_DATABASE_URL: postgres://postgres:pg@localhost:5432/mundial
+      - run: npm run build

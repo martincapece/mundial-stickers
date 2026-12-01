@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextDelay } from "@/components/live-refresher";
+import { nextDelay, shouldRefresh } from "@/components/live-refresher";
 import { clampScale, clampView, fitView, MAX_SCALE, scaleLimits, stepZoom, zoomAt } from "./zoom";
 
 // Un bracket de 32 (como el de PDM III) en un celular vertical y apaisado.
@@ -68,5 +68,14 @@ describe("bracket en vivo", () => {
     expect(nextDelay(false, 0)).toBe(30000);
     expect(nextDelay(true, 1)).toBe(5000);
     expect(nextDelay(true, 10)).toBe(60000);
+  });
+
+  it("recarga sólo si cambió algo, y también con el último cambio al apagarse (el campeón)", () => {
+    expect(shouldRefresh(true, true, "v2", "v1")).toBe(true);
+    expect(shouldRefresh(true, true, "v1", "v1")).toBe(false);
+    // Se publicó la final: la edición terminó y el modo en vivo se apaga solo, pero hay que mostrar al campeón.
+    expect(shouldRefresh(true, false, "v3", "v2")).toBe(true);
+    // Apagado desde antes: no recarga aunque cambie algo.
+    expect(shouldRefresh(false, false, "v4", "v3")).toBe(false);
   });
 });
