@@ -589,4 +589,4 @@ Etapas 0 a 5 implementadas: base y login, stickers, ediciones y bracket, imagen 
 - Tests automáticos: 56 en verde (1.1, 1.2, 1.3, 2.2, 2.3, 3.1, 4.1, 4.3, 4.5).
 - Navegador, celular en vertical (375 × 812) y horizontal (812 × 375): el visor abre a pantalla completa con el bracket entero, "Cerrar" grande arriba a la derecha, el pellizco acerca de 0,19× a 0,95× y el arrastre mueve sin desvíos (2.1 a 2.4).
 - `/api/live/2026`: responde `public, max-age=0, s-maxage=2, stale-while-revalidate=4`, sin cookies; prender el interruptor da `live: true` y un voto cambia la huella (4.4).
-- Pendiente de validar en un celular real: 4.2 (la pantalla se actualiza sola). El navegador de prueba no dibuja cuadros con el panel oculto, y React necesita eso para terminar de activar la página.
+- 4.2 (la pantalla se actualiza sola) validado en la prueba de estrés con 10 pantallas en Chrome de verdad, incluida la publicación de la final (ver `docs/ESTRES.md`). Queda mirarlo una vez en un celular real.
