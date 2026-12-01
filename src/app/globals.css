@@ -1,53 +1,89 @@
 @import "tailwindcss";
 
 /*
- * Diseño simple: los stickers son lo único llamativo.
- * Fondo neutro, una sola tipografía (Onest), un único acento verde y el dorado
- * reservado para el campeón. Sigue el modo claro/oscuro del celular.
+ * "Tarde de cancha" (claro) y "noche de estadio" (oscuro): tinta azul de figurita,
+ * verde cancha para votar y sol para lo que está en vivo.
+ * Lo memorable está en un solo lugar: los stickers se ven troquelados, con borde
+ * blanco, como figuritas pegadas. El resto queda prolijo y tranquilo.
+ * Unbounded (ancha, de marcador) para títulos y resultados; Onest para leer.
+ * El modo lo elige cada uno con el botón de arriba; si no, sigue al celular.
  */
 @theme {
-  --color-bg: #f5f6f8;
+  --color-bg: #eef2f7;
   --color-surface: #ffffff;
-  --color-surface-2: #eef0f3;
-  --color-surface-3: #e4e6eb;
-  --color-line: #e4e6eb;
-  --color-ink: #16181d;
-  --color-muted: #6b7080;
-  --color-faint: #8a8f9c;
-  --color-accent: #12a150;
+  --color-surface-2: #e6ecf4;
+  --color-surface-3: #d9e1ec;
+  --color-line: #dbe2ec;
+  --color-ink: #13203b;
+  --color-muted: #5f6b85;
+  --color-faint: #8590a8;
+  --color-accent: #10a35b;
   --color-on-accent: #ffffff;
+  --color-sun: #ffc23d;
+  --color-on-sun: #3a2a00;
+  --color-pitch-line: #c9e9d6;
   --color-trophy: #b7860b;
   --color-danger: #c62828;
-  --color-success: #12a150;
+  --color-success: #10a35b;
   --color-info: #1d6fd1;
   --color-warning: #9a6400;
 
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-unbounded), var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Oscuro: si la persona lo eligió con el botón, o si no eligió nada y el celular está en oscuro. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #1b1e25;
-    --color-surface: #252a34;
-    --color-surface-2: #2c313c;
-    --color-surface-3: #353b48;
-    --color-line: #333946;
-    --color-ink: #eceef2;
-    --color-muted: #9aa0ae;
-    --color-faint: #7e8494;
-    --color-accent: #2fc46f;
-    --color-on-accent: #0d1f14;
-    --color-trophy: #f2c14e;
+  :root:not([data-theme="light"]) {
+    --color-bg: #0e1630;
+    --color-surface: #17213f;
+    --color-surface-2: #1f2a4d;
+    --color-surface-3: #2a3760;
+    --color-line: #26325a;
+    --color-ink: #eef2fb;
+    --color-muted: #9aa6c2;
+    --color-faint: #7683a3;
+    --color-accent: #33d17a;
+    --color-on-accent: #062012;
+    --color-sun: #ffd25e;
+    --color-on-sun: #2e2200;
+    --color-pitch-line: #1f4a3a;
+    --color-trophy: #ffd25e;
     --color-danger: #f87171;
     --color-success: #4ade80;
-    --color-info: #7fb6ff;
+    --color-info: #8ab8ff;
     --color-warning: #f5c451;
   }
+}
+:root[data-theme="dark"] {
+  --color-bg: #0e1630;
+  --color-surface: #17213f;
+  --color-surface-2: #1f2a4d;
+  --color-surface-3: #2a3760;
+  --color-line: #26325a;
+  --color-ink: #eef2fb;
+  --color-muted: #9aa6c2;
+  --color-faint: #7683a3;
+  --color-accent: #33d17a;
+  --color-on-accent: #062012;
+  --color-sun: #ffd25e;
+  --color-on-sun: #2e2200;
+  --color-pitch-line: #1f4a3a;
+  --color-trophy: #ffd25e;
+  --color-danger: #f87171;
+  --color-success: #4ade80;
+  --color-info: #8ab8ff;
+  --color-warning: #f5c451;
 }
 
 :root {
   color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 html,
@@ -58,6 +94,13 @@ body {
 
 body {
   font-family: var(--font-sans);
+}
+
+/* En compu, todo un poco más chico: el celular queda igual. */
+@media (min-width: 1024px) {
+  html {
+    font-size: 93.75%;
+  }
 }
 
 @utility card {
@@ -89,8 +132,16 @@ body {
 @utility display {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+/* Números de marcador: Unbounded con cifras parejas. */
+@utility score {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
 /* Tarjeta de sticker: blanca y plana; el borde verde marca la elección. */
@@ -99,12 +150,29 @@ body {
   border: 1px solid var(--color-line);
 }
 .figurita-gold {
-  border: 2px solid var(--color-accent);
+  border: 2px solid var(--color-trophy);
 }
 
 /* Fondo suave detrás de los stickers (muchos tienen transparencia). */
 .checker {
   background-color: var(--color-surface-2);
+}
+
+/*
+ * Sticker troquelado: borde blanco que sigue la forma del sticker (los de WhatsApp
+ * tienen fondo transparente) y una sombra corta, como una figurita pegada.
+ */
+.sticker-cut {
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+    drop-shadow(0 6px 10px rgb(19 32 59 / 0.22));
+}
+
+/* Cancha: líneas finas de mitad de cancha detrás de un cruce (sólo en la pantalla de votación). */
+.cancha {
+  background-color: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface));
+  background-image:
+    radial-gradient(circle at 50% 50%, transparent 0 22%, var(--color-pitch-line) 22% calc(22% + 2px), transparent calc(22% + 2px)),
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--color-pitch-line) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
 }
 
 .no-scrollbar::-webkit-scrollbar {

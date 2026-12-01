@@ -14,7 +14,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
         bracketHref={bracketHref}
         pendingCount={pending}
       />
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:pb-16">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pb-28 pt-6 md:pb-16">{children}</main>
       <BottomBar bracketHref={bracketHref} pendingCount={pending} />
     </>
   );

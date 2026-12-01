@@ -25,13 +25,30 @@ export function StickerImg({
   size,
   className = "",
   rounded = "rounded-xl",
+  cut = false,
 }: {
   src: string | null | undefined;
   name: string;
   size?: number;
   className?: string;
   rounded?: string;
+  /** Troquelado: sin fondo, con borde blanco y sombra, como una figurita pegada. */
+  cut?: boolean;
 }) {
+  if (cut) {
+    return (
+      <span className={`relative inline-flex shrink-0 items-center justify-center ${className}`} style={size ? { width: size, height: size } : undefined}>
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt={name} loading="lazy" decoding="async" className="sticker-cut h-[88%] w-[88%] object-contain" draggable={false} />
+        ) : (
+          <span className={`flex h-[80%] w-[80%] items-center justify-center bg-surface-2 text-faint ${rounded}`} style={{ fontSize: size ? size * 0.35 : 24 }}>
+            ?
+          </span>
+        )}
+      </span>
+    );
+  }
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-surface-2 ${rounded} ${className}`}
@@ -54,7 +71,7 @@ export function PageHeader({ title, kicker, subtitle, actions }: { title: ReactN
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {kicker && <div className="mb-1 text-sm text-muted">{kicker}</div>}
-        <h1 className="display text-3xl sm:text-4xl">{title}</h1>
+        <h1 className="display text-[1.7rem] sm:text-4xl">{title}</h1>
         {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -75,7 +92,7 @@ export function EmptyState({ emoji, title, children }: { emoji: string; title: s
 const STATUS_STYLE: Record<MatchStatus, { label: string; cls: string; dot?: boolean }> = {
   waiting: { label: "Esperando rivales", cls: "bg-surface-2 text-faint" },
   ready: { label: "Por arrancar", cls: "bg-surface-2 text-muted" },
-  open: { label: "Abierto", cls: "bg-accent/12 text-accent", dot: true },
+  open: { label: "Abierto", cls: "bg-sun text-on-sun", dot: true },
   pending_decision: { label: "Cerrado", cls: "bg-surface-2 text-muted" },
   decided: { label: "Cerrado", cls: "bg-surface-2 text-muted" },
   published: { label: "Terminado", cls: "bg-surface-2 text-muted" },

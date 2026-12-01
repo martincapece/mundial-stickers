@@ -19,7 +19,6 @@ export function VotePanel({
   loginHref,
   notVoterReason,
   nextHref,
-  counts,
   voters,
 }: {
   matchId: number;
@@ -63,7 +62,8 @@ export function VotePanel({
     });
   }
 
-  const card = (s: Side, count: number | null, sideVoters: Chip[] | null) => {
+  // Los stickers van troquelados sobre la cancha, apenas inclinados; el conteo va en el marcador de arriba.
+  const card = (s: Side, sideVoters: Chip[] | null, tilt: string) => {
     const mine = vote === s.id;
     return (
       <button
@@ -71,33 +71,40 @@ export function VotePanel({
         onClick={() => choose(s.id)}
         disabled={!canVote}
         aria-pressed={mine}
-        className={`flex w-full flex-col rounded-[20px] border-2 bg-surface p-2 text-left transition ${
-          mine ? "border-accent" : "border-transparent"
-        } ${canVote ? "cursor-pointer active:scale-[0.98]" : "cursor-default"} ${bump === s.id ? "animate-vote" : ""}`}
+        aria-label={mine ? `${s.name}, tu voto` : `Votar a ${s.name}`}
+        className={`group relative flex w-full flex-col items-center text-center transition ${canVote ? "cursor-pointer active:scale-[0.97]" : "cursor-default"} ${
+          bump === s.id ? "animate-vote" : ""
+        }`}
         onAnimationEnd={() => setBump(null)}
       >
-        <StickerImg src={s.full ?? s.thumb} name={s.name} className="checker aspect-square w-full" rounded="rounded-xl" />
-        <div className="flex items-baseline justify-between gap-2 px-1 pt-2">
-          <span className="line-clamp-2 text-base font-bold leading-snug sm:text-lg">{s.name}</span>
-          {count !== null && <span className={`text-lg font-bold tabular-nums ${mine ? "text-ink" : "text-muted"}`}>{count}</span>}
-        </div>
-        {sideVoters && (
-          <div className="px-1 pt-1">
-            <VoterList voters={sideVoters} align="start" />
-          </div>
-        )}
+        <span
+          className={`relative block w-full max-w-[12rem] rounded-[26px] p-2 transition ${tilt} ${
+            mine ? "bg-accent/15 ring-[3px] ring-accent" : "ring-0"
+          }`}
+        >
+          <StickerImg src={s.full ?? s.thumb} name={s.name} className="aspect-square w-full" cut />
+          {mine && (
+            <span className="score absolute -right-1 -top-2 rotate-6 rounded-full bg-sun px-2.5 py-1 text-[11px] text-on-sun shadow-sm">Tu voto</span>
+          )}
+        </span>
+        <span className="display mt-3 line-clamp-2 text-[15px] leading-tight sm:text-lg">{s.name}</span>
         {canVote && (
-          <div className={`px-1 pt-1 pb-1 text-sm ${mine ? "font-medium text-accent" : "text-muted"}`}>
+          <span className={`mt-1 text-sm ${mine ? "font-medium text-accent" : "text-muted"}`}>
             {mine ? (
               <span className="inline-flex items-center gap-1">
-                <Check className="h-4 w-4" /> Tu voto
+                <Check className="h-4 w-4" /> Votado
               </span>
             ) : vote !== null ? (
               "Tocá para cambiar"
             ) : (
               "Tocá para votar"
             )}
-          </div>
+          </span>
+        )}
+        {sideVoters && (
+          <span className="mt-1 block">
+            <VoterList voters={sideVoters} />
+          </span>
         )}
       </button>
     );
@@ -105,9 +112,9 @@ export function VotePanel({
 
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-5">
-        {card(a, counts?.a ?? null, voters?.a ?? null)}
-        {card(b, counts?.b ?? null, voters?.b ?? null)}
+      <div className="cancha grid grid-cols-2 items-start gap-3 rounded-[28px] px-3 py-5 sm:gap-6 sm:px-6">
+        {card(a, voters?.a ?? null, "-rotate-3")}
+        {card(b, voters?.b ?? null, "rotate-2")}
       </div>
 
       <div className="mt-5 flex flex-col items-center gap-3 text-center">
