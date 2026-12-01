@@ -12,8 +12,8 @@ export default async function InvitePage({ params }: PageProps<"/invitacion/[tok
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-5 py-10">
       <div className="mb-8 text-center">
         <div className="text-5xl">🏆</div>
-        <div className="display mt-3 text-4xl">
-          Mundial <span className="text-gold">PDM</span>
+        <div className="display mt-3 text-3xl">
+          Mundial PDM
         </div>
       </div>
       {person ? (

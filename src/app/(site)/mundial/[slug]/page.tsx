@@ -158,7 +158,7 @@ export default async function MundialPage({ params }: PageProps<"/mundial/[slug]
         <div className="card relative mb-8 overflow-hidden px-4 py-8">
           <Confetti />
           <div className="relative">
-            <div className="display mb-6 text-center text-3xl text-trophy">¡Tenemos campeón!</div>
+            <div className="display mb-6 text-center text-2xl text-trophy">¡Tenemos campeón!</div>
             <Podium {...podium} />
           </div>
         </div>

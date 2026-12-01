@@ -21,7 +21,7 @@ export function LoginForm({ next }: { next: string }) {
         <input id="password" name="password" type="password" className="input" autoComplete="current-password" required />
       </div>
       {state?.error && (
-        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">
+        <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
           {state.error}
         </p>
       )}

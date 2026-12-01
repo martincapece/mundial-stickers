@@ -50,24 +50,24 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {sp.bienvenida && <Notice tone="ok">¡Listo! Ya estás adentro. Tu sesión queda abierta en este celular.</Notice>}
 
       {/* Hero */}
-      <section className="card relative overflow-hidden px-5 py-8 text-center sm:py-12">
+      <section className="card relative overflow-hidden px-5 py-6 sm:px-8 sm:py-8">
         {finished && <Confetti />}
         <div className="relative">
-          <div className="text-xs font-bold uppercase tracking-[0.35em] text-muted">PDM · {t.year}</div>
-          <h1 className="display mt-2 text-5xl text-trophy sm:text-7xl">{t.name}</h1>
+          <div className="text-sm text-muted">Edición {t.year}</div>
+          <h1 className={`display mt-1 text-3xl sm:text-5xl ${finished ? "text-trophy" : ""}`}>{t.name}</h1>
 
           {finished && podium ? (
             <div className="mt-8">
               <Podium {...podium} />
             </div>
           ) : (
-            <div className="mt-6 flex flex-col items-center gap-3">
+            <div className="mt-5 flex flex-col items-start gap-3">
               {currentRound && (
-                <div className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-1.5 text-sm font-bold">
+                <div className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1 text-sm font-medium">
                   {currentRound.status === "open" ? (
-                    <span className="live-dot h-2 w-2 rounded-full bg-pitch" />
+                    <span className="live-dot h-2 w-2 rounded-full bg-accent" />
                   ) : (
-                    <span className="h-2 w-2 rounded-full bg-gold" />
+                    <span className="h-2 w-2 rounded-full bg-accent" />
                   )}
                   {currentRound.name}: {currentRound.status === "open" ? "votación abierta" : "esperando resultados"}
                 </div>
@@ -76,16 +76,16 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               {open.length > 0 &&
                 (viewer ? (
                   pending.length > 0 ? (
-                    <Link href="/votar" className="btn-pitch px-8 py-4 text-lg">
+                    <Link href="/votar" className="btn-pitch w-full py-4 text-base sm:w-auto sm:px-8">
                       Votar ({pending.length} {pending.length === 1 ? "pendiente" : "pendientes"}) <ArrowRight className="h-5 w-5" />
                     </Link>
                   ) : (
-                    <div className="rounded-xl bg-sky/10 px-4 py-3 text-sm font-semibold text-sky-200">
-                      ✅ Ya votaste todos los cruces abiertos. Podés cambiar tus votos hasta que cierre.
+                    <div className="rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success">
+                      Ya votaste todos los cruces abiertos. Podés cambiar tus votos hasta que cierre.
                     </div>
                   )
                 ) : (
-                  <Link href="/entrar?next=/votar" className="btn-pitch px-8 py-4 text-lg">
+                  <Link href="/entrar?next=/votar" className="btn-pitch w-full py-4 text-base sm:w-auto sm:px-8">
                     Entrá para votar <ArrowRight className="h-5 w-5" />
                   </Link>
                 ))}
@@ -93,7 +93,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           )}
 
           {played && t.status !== "draft" && (
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
               <Link href={`/mundial/${t.slug}`} className="btn-ghost">
                 <Swords className="h-4 w-4" /> Ver el bracket
               </Link>
@@ -106,14 +106,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {/* Cruces abiertos */}
       {open.length > 0 && (
         <section>
-          <h2 className="display mb-3 text-2xl">En juego ahora</h2>
+          <h2 className="display mb-3 text-xl">En juego ahora</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {open.slice(0, 6).map((m) => (
               <MatchCard key={m.id} m={m} />
             ))}
           </div>
           {open.length > 6 && (
-            <Link href="/votar" className="mt-3 inline-block text-sm font-bold text-gold">
+            <Link href="/votar" className="mt-3 inline-block text-sm font-bold text-accent">
               Ver los {open.length} cruces →
             </Link>
           )}
@@ -123,7 +123,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {/* Últimos resultados */}
       {lastPublished && !finished && (
         <section>
-          <h2 className="display mb-3 text-2xl">Resultados · {lastPublished.name}</h2>
+          <h2 className="display mb-3 text-xl">Resultados de {lastPublished.name}</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {lastPublished.matches
               .filter((m) => m.status === "published" && !m.isBye)
@@ -138,15 +138,15 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {history.length > 0 && (
         <section>
           <div className="mb-3 flex items-end justify-between">
-            <h2 className="display text-2xl">Campeones anteriores</h2>
-            <Link href="/hall-of-fame" className="text-sm font-bold text-gold">
+            <h2 className="display text-xl">Campeones anteriores</h2>
+            <Link href="/hall-of-fame" className="text-sm font-bold text-accent">
               Hall of Fame →
             </Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             {history.map((h) => (
               <Link key={h.tournament.id} href={`/mundial/${h.tournament.slug}`} className="figurita flex items-center gap-3 rounded-2xl p-3">
-                <Trophy className="h-6 w-6 shrink-0 text-gold" />
+                <Trophy className="h-6 w-6 shrink-0 text-accent" />
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-muted">{h.tournament.year}</div>
                   <div className="truncate font-bold">{h.champion?.name}</div>

@@ -69,7 +69,7 @@ export function NewPersonForm() {
       <button className="btn-primary" disabled={pending}>
         <UserPlus className="h-4 w-4" /> Agregar
       </button>
-      {error && <p className="text-sm text-red-300 sm:col-span-4">{error}</p>}
+      {error && <p className="text-sm text-danger sm:col-span-4">{error}</p>}
     </form>
   );
 }
@@ -95,7 +95,7 @@ export function PersonCard({ p, isMe, origin }: { p: PersonRow; isMe: boolean; o
         <Avatar name={p.displayName} color={p.avatarColor} emoji={p.avatarEmoji} size={42} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-bold">
-            {p.displayName} {p.role === "admin" && <span className="ml-1 text-xs text-gold">ADMIN</span>}
+            {p.displayName} {p.role === "admin" && <span className="ml-1 text-xs text-accent">ADMIN</span>}
           </div>
           <div className="text-xs text-muted">
             @{p.username ?? "—"} · {!p.active ? "Desactivado" : p.hasPassword ? "Ya entró" : p.inviteActive ? "Invitación enviada" : "Sin invitación"}

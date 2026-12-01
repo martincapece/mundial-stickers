@@ -20,26 +20,23 @@ export function TopBar({ viewer, bracketHref, pendingCount }: { viewer: NavViewe
   const path = usePathname();
   const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + "/"));
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/85 backdrop-blur-lg">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2">
-          <span className="text-xl">🏆</span>
-          <span className="display truncate text-lg">
-            Mundial <span className="text-gold">PDM</span>
-          </span>
+          <span className="truncate text-base font-bold">Mundial PDM</span>
         </Link>
         <nav className="ml-6 hidden items-center gap-1 md:flex">
           {items(bracketHref).map((it) => (
             <Link
               key={it.href}
               href={it.href}
-              className={`relative rounded-lg px-3 py-2 text-sm font-semibold transition ${
+              className={`relative rounded-lg px-3 py-2 text-sm font-medium transition ${
                 active(it.href, it.exact) ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"
               }`}
             >
               {it.label}
               {it.href === "/votar" && pendingCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-pitch px-1.5 py-0.5 text-[10px] font-black text-black">{pendingCount}</span>
+                <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-black text-on-accent">{pendingCount}</span>
               )}
             </Link>
           ))}
@@ -48,7 +45,7 @@ export function TopBar({ viewer, bracketHref, pendingCount }: { viewer: NavViewe
           {viewer?.isAdmin && (
             <Link
               href="/admin"
-              className={`btn min-h-9 px-3 py-1.5 ${path.startsWith("/admin") ? "bg-gold text-black" : "border border-gold/40 text-gold"}`}
+              className={`btn min-h-9 px-3 py-1.5 ${path.startsWith("/admin") ? "bg-ink text-bg" : "border border-line text-muted hover:text-ink"}`}
             >
               <Shield className="h-4 w-4" /> <span className="hidden sm:inline">Admin</span>
             </Link>
@@ -72,7 +69,7 @@ export function BottomBar({ bracketHref, pendingCount }: { bracketHref: string |
   const path = usePathname();
   const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + "/"));
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
       <div className="mx-auto flex max-w-lg">
         {items(bracketHref).map((it) => {
           const on = active(it.href, it.exact);
@@ -81,12 +78,12 @@ export function BottomBar({ bracketHref, pendingCount }: { bracketHref: string |
             <Link
               key={it.href}
               href={it.href}
-              className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${on ? "text-gold" : "text-faint"}`}
+              className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium ${on ? "text-accent" : "text-faint"}`}
             >
               <Icon className="h-5 w-5" />
               {it.label}
               {it.href === "/votar" && pendingCount > 0 && (
-                <span className="absolute right-[22%] top-1 min-w-4 rounded-full bg-pitch px-1 text-center text-[10px] font-black leading-4 text-black">
+                <span className="absolute right-[22%] top-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-black leading-4 text-on-accent">
                   {pendingCount}
                 </span>
               )}

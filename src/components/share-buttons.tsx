@@ -45,7 +45,7 @@ export function ShareImageButton({ url, filename, text }: { url: string; filenam
           </>
         )}
       </button>
-      {error && <span className="text-xs text-red-300">{error}</span>}
+      {error && <span className="text-xs text-danger">{error}</span>}
     </span>
   );
 }
@@ -75,7 +75,7 @@ export function CopyButton({ text, label = "Copiar mensaje", className = "btn-gh
         setTimeout(() => setDone(false), 1800);
       }}
     >
-      {done ? <Check className="h-4 w-4 text-pitch" /> : <Copy className="h-4 w-4" />} {done ? "¡Copiado!" : label}
+      {done ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />} {done ? "¡Copiado!" : label}
     </button>
   );
 }

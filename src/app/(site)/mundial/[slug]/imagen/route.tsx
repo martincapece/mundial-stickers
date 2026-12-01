@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { BracketPoster, posterSize } from "@/components/bracket/poster";
+import { BracketPoster, IMAGE_PALETTE, posterSize } from "@/components/bracket/poster";
 import { cachedTournamentBySlug, cachedTournamentView } from "@/server/cached";
 import { loadFile } from "@/server/storage";
 
@@ -27,7 +27,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/mundial/[slug]/imag
   );
 
   const { width, height } = posterSize(view);
-  return new ImageResponse(<BracketPoster view={view} img={(e) => images.get(e.id) ?? null} />, {
+  return new ImageResponse(<BracketPoster view={view} img={(e) => images.get(e.id) ?? null} palette={IMAGE_PALETTE} />, {
     width,
     height,
     headers: {

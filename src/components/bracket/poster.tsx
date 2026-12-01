@@ -6,6 +6,8 @@ import type { EntryView, MatchView, RoundView, TournamentView } from "@/server/q
  * Bracket "póster": dos mitades que se juntan en la final, como el de Canva.
  * Usa sólo estilos en línea y flexbox para que el MISMO componente sirva en la web
  * y en la imagen exportable (next/og, que no entiende Tailwind ni CSS grid).
+ * Los colores llegan en una paleta: en la web son variables CSS (siguen el modo
+ * claro/oscuro); en la imagen, colores fijos del modo claro.
  */
 
 export const POSTER = {
@@ -14,23 +16,67 @@ export const POSTER = {
   unitH: 80,
   connW: 18,
   finalW: 210,
-  headerH: 150,
-  footerH: 56,
+  headerH: 140,
+  footerH: 50,
   pad: 28,
 };
 
-const GOLD = "#f5b301";
-const LINE = "#3a4155";
-const INK = "#f3f4f7";
-const MUTED = "#8a92a8";
-const PITCH = "#22c55e";
+export type PosterPalette = {
+  bg: string;
+  surface: string;
+  tile: string;
+  line: string;
+  connector: string;
+  ink: string;
+  muted: string;
+  accent: string;
+  trophy: string;
+};
+
+/** Para la web: sigue el modo claro u oscuro del celular. */
+export const WEB_PALETTE: PosterPalette = {
+  bg: "var(--color-bg)",
+  surface: "var(--color-surface)",
+  tile: "var(--color-surface-2)",
+  line: "var(--color-line)",
+  connector: "color-mix(in srgb, var(--color-faint) 55%, transparent)",
+  ink: "var(--color-ink)",
+  muted: "var(--color-muted)",
+  accent: "var(--color-accent)",
+  trophy: "var(--color-trophy)",
+};
+
+/** Para la imagen que se comparte: siempre en claro. */
+export const IMAGE_PALETTE: PosterPalette = {
+  bg: "#f5f6f8",
+  surface: "#ffffff",
+  tile: "#eef0f3",
+  line: "#e4e6eb",
+  connector: "#c9cdd5",
+  ink: "#16181d",
+  muted: "#6b7080",
+  accent: "#12a150",
+  trophy: "#b7860b",
+};
 
 type Img = (e: EntryView) => string | null;
 type Wrap = (m: MatchView, node: ReactNode) => ReactNode;
 
 const flex = (s: CSSProperties = {}): CSSProperties => ({ display: "flex", ...s });
 
-function EntryRow({ entry, count, state, img }: { entry: EntryView | null; count: number | null; state: "win" | "lose" | "none"; img: Img }) {
+function EntryRow({
+  entry,
+  count,
+  state,
+  img,
+  p,
+}: {
+  entry: EntryView | null;
+  count: number | null;
+  state: "win" | "lose" | "none";
+  img: Img;
+  p: PosterPalette;
+}) {
   const src = entry ? img(entry) : null;
   return (
     <div
@@ -38,16 +84,16 @@ function EntryRow({ entry, count, state, img }: { entry: EntryView | null; count
         height: POSTER.rowH,
         alignItems: "center",
         gap: 6,
-        padding: "0 6px",
+        padding: "0 7px",
         opacity: state === "lose" ? 0.45 : 1,
       })}
     >
       <div
         style={flex({
-          width: 24,
-          height: 24,
+          width: 22,
+          height: 22,
           borderRadius: 6,
-          background: "#232838",
+          background: p.tile,
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",
@@ -56,32 +102,30 @@ function EntryRow({ entry, count, state, img }: { entry: EntryView | null; count
       >
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} width={24} height={24} alt="" style={{ objectFit: "contain", width: 24, height: 24 }} />
+          <img src={src} width={22} height={22} alt="" style={{ objectFit: "contain", width: 22, height: 22 }} />
         ) : null}
       </div>
       <div
         style={flex({
           flexGrow: 1,
           fontSize: 12,
-          fontWeight: 700,
-          color: state === "win" ? GOLD : entry ? INK : MUTED,
+          fontWeight: state === "win" ? 700 : 500,
+          color: entry ? p.ink : p.muted,
           overflow: "hidden",
           whiteSpace: "nowrap",
           textOverflow: "ellipsis",
-          textTransform: "uppercase",
-          letterSpacing: 0.2,
         })}
       >
-        {entry ? entry.name : "—"}
+        {entry ? entry.name : "A definir"}
       </div>
       {count !== null && (
-        <div style={flex({ fontSize: 12, fontWeight: 800, color: state === "win" ? GOLD : MUTED })}>{count}</div>
+        <div style={flex({ fontSize: 12, fontWeight: 700, color: state === "win" ? p.accent : p.muted })}>{count}</div>
       )}
     </div>
   );
 }
 
-function MatchBox({ m, img, wrap, width = POSTER.boxW }: { m: MatchView; img: Img; wrap?: Wrap; width?: number }) {
+function MatchBox({ m, img, wrap, p, width = POSTER.boxW }: { m: MatchView; img: Img; wrap?: Wrap; p: PosterPalette; width?: number }) {
   const winA = m.winnerId !== null && m.winnerId === m.a?.id;
   const winB = m.winnerId !== null && m.winnerId === m.b?.id;
   const decided = m.winnerId !== null;
@@ -91,9 +135,9 @@ function MatchBox({ m, img, wrap, width = POSTER.boxW }: { m: MatchView; img: Im
       style={flex({
         flexDirection: "column",
         width,
-        borderRadius: 9,
-        background: "#161a24",
-        border: `1.5px solid ${open ? PITCH : decided ? "#4a4330" : LINE}`,
+        borderRadius: 10,
+        background: p.surface,
+        border: `1.5px solid ${open ? p.accent : p.line}`,
         overflow: "hidden",
       })}
     >
@@ -103,14 +147,13 @@ function MatchBox({ m, img, wrap, width = POSTER.boxW }: { m: MatchView; img: Im
         count={m.isBye ? null : m.votesA}
         state={m.isBye ? "win" : decided ? (winA ? "win" : "lose") : "none"}
         img={img}
+        p={p}
       />
-      <div style={flex({ height: 1, background: LINE })} />
+      <div style={flex({ height: 1, background: p.line })} />
       {m.isBye ? (
-        <div style={flex({ height: POSTER.rowH, alignItems: "center", padding: "0 10px", fontSize: 11, color: MUTED, fontWeight: 700 })}>
-          PASA DIRECTO
-        </div>
+        <div style={flex({ height: POSTER.rowH, alignItems: "center", padding: "0 10px", fontSize: 11, color: p.muted })}>Pasa directo</div>
       ) : (
-        <EntryRow entry={m.b} count={m.votesB} state={decided ? (winB ? "win" : "lose") : "none"} img={img} />
+        <EntryRow entry={m.b} count={m.votesB} state={decided ? (winB ? "win" : "lose") : "none"} img={img} p={p} />
       )}
     </div>
   );
@@ -118,26 +161,14 @@ function MatchBox({ m, img, wrap, width = POSTER.boxW }: { m: MatchView; img: Im
 }
 
 /** Columna de cruces repartidos en la altura total (los centros quedan alineados con el árbol). */
-function Column({ items, height, img, wrap, label }: { items: MatchView[]; height: number; img: Img; wrap?: Wrap; label: string }) {
+function Column({ items, height, img, wrap, label, p }: { items: MatchView[]; height: number; img: Img; wrap?: Wrap; label: string; p: PosterPalette }) {
   return (
     <div style={flex({ flexDirection: "column", alignItems: "center" })}>
-      <div
-        style={flex({
-          height: 22,
-          fontSize: 11,
-          fontWeight: 800,
-          color: MUTED,
-          letterSpacing: 1.5,
-          textTransform: "uppercase",
-          alignItems: "center",
-        })}
-      >
-        {label}
-      </div>
+      <div style={flex({ height: 22, fontSize: 12, fontWeight: 500, color: p.muted, alignItems: "center" })}>{label}</div>
       <div style={flex({ flexDirection: "column", height, width: POSTER.boxW })}>
         {items.map((m) => (
           <div key={m.id} style={flex({ height: height / items.length, alignItems: "center", justifyContent: "center" })}>
-            <MatchBox m={m} img={img} wrap={wrap} />
+            <MatchBox m={m} img={img} wrap={wrap} p={p} />
           </div>
         ))}
       </div>
@@ -146,8 +177,9 @@ function Column({ items, height, img, wrap, label }: { items: MatchView[]; heigh
 }
 
 /** Conectores entre una columna de N cruces y la siguiente de N/2. */
-function Connector({ pairs, height, mirror }: { pairs: number; height: number; mirror: boolean }) {
+function Connector({ pairs, height, mirror, p }: { pairs: number; height: number; mirror: boolean; p: PosterPalette }) {
   const side = mirror ? "borderLeft" : "borderRight";
+  const stroke = `1.5px solid ${p.connector}`;
   return (
     <div style={flex({ flexDirection: "column", paddingTop: 22 })}>
       <div style={flex({ flexDirection: "column", height, width: POSTER.connW })}>
@@ -160,9 +192,9 @@ function Connector({ pairs, height, mirror }: { pairs: number; height: number; m
                 bottom: "25%",
                 [mirror ? "right" : "left"]: 0,
                 width: POSTER.connW / 2,
-                borderTop: `1.5px solid ${LINE}`,
-                borderBottom: `1.5px solid ${LINE}`,
-                [side]: `1.5px solid ${LINE}`,
+                borderTop: stroke,
+                borderBottom: stroke,
+                [side]: stroke,
                 display: "flex",
               }}
             />
@@ -172,7 +204,7 @@ function Connector({ pairs, height, mirror }: { pairs: number; height: number; m
                 top: "50%",
                 [mirror ? "left" : "right"]: 0,
                 width: POSTER.connW / 2,
-                borderTop: `1.5px solid ${LINE}`,
+                borderTop: stroke,
                 display: "flex",
               }}
             />
@@ -183,11 +215,11 @@ function Connector({ pairs, height, mirror }: { pairs: number; height: number; m
   );
 }
 
-function Stub({ height }: { height: number }) {
+function Stub({ height, p }: { height: number; p: PosterPalette }) {
   return (
     <div style={flex({ flexDirection: "column", paddingTop: 22 })}>
       <div style={flex({ height, width: POSTER.connW, alignItems: "center" })}>
-        <div style={flex({ width: POSTER.connW, borderTop: `1.5px solid ${LINE}` })} />
+        <div style={flex({ width: POSTER.connW, borderTop: `1.5px solid ${p.connector}` })} />
       </div>
     </div>
   );
@@ -209,12 +241,15 @@ export function BracketPoster({
   img,
   wrap,
   championImg,
+  palette = WEB_PALETTE,
 }: {
   view: TournamentView;
   img: Img;
   wrap?: Wrap;
   championImg?: string | null;
+  palette?: PosterPalette;
 }) {
+  const p = palette;
   const t = view.tournament;
   const rounds = view.mainRounds;
   const { width, bodyH } = posterSize(view);
@@ -224,6 +259,7 @@ export function BracketPoster({
   const final = finalRound?.matches[0];
   const third = view.thirdPlace?.matches[0];
   const champion = t.status === "finished" && final?.winnerId ? (final.winnerId === final.a?.id ? final.a : final.b) : null;
+  const championSrc = champion ? (championImg ?? img(champion)) : null;
 
   return (
     <div
@@ -232,18 +268,15 @@ export function BracketPoster({
         width,
         padding: POSTER.pad,
         paddingTop: 20,
-        background: "linear-gradient(180deg, #0d1017 0%, #090b10 100%)",
-        color: INK,
+        background: p.bg,
+        color: p.ink,
         fontFamily: "inherit",
       })}
     >
       {/* Encabezado */}
       <div style={flex({ flexDirection: "column", alignItems: "center", height: POSTER.headerH - 20, justifyContent: "center" })}>
-        <div style={flex({ fontSize: 22, letterSpacing: 8, color: MUTED, fontWeight: 700 })}>PDM</div>
-        <div style={flex({ fontSize: 48, fontWeight: 900, letterSpacing: 2, textTransform: "uppercase", lineHeight: 1 })}>
-          {t.name}
-        </div>
-        <div style={flex({ marginTop: 8, fontSize: 14, color: GOLD, fontWeight: 700, letterSpacing: 3 })}>{String(t.year)}</div>
+        <div style={flex({ fontSize: 44, fontWeight: 700, lineHeight: 1.1 })}>{t.name}</div>
+        <div style={flex({ marginTop: 8, fontSize: 16, color: p.muted })}>{`Edición ${t.year}`}</div>
       </div>
 
       {/* Cuerpo */}
@@ -251,8 +284,8 @@ export function BracketPoster({
         {/* Mitad izquierda */}
         {halves.map((h, i) => (
           <div key={`l${h.round.id}`} style={flex({})}>
-            <Column items={h.left} height={bodyH} img={img} wrap={wrap} label={shortRoundName(h.round.name)} />
-            {i < halves.length - 1 ? <Connector pairs={h.left.length / 2} height={bodyH} mirror={false} /> : <Stub height={bodyH} />}
+            <Column items={h.left} height={bodyH} img={img} wrap={wrap} label={shortRoundName(h.round.name)} p={p} />
+            {i < halves.length - 1 ? <Connector pairs={h.left.length / 2} height={bodyH} mirror={false} p={p} /> : <Stub height={bodyH} p={p} />}
           </div>
         ))}
 
@@ -260,37 +293,37 @@ export function BracketPoster({
         <div style={flex({ flexDirection: "column", alignItems: "center", width: POSTER.finalW, paddingTop: 22 })}>
           <div style={flex({ flexDirection: "column", height: bodyH, alignItems: "center", justifyContent: "center", width: POSTER.finalW })}>
             <div style={flex({ flexDirection: "column", alignItems: "center", marginBottom: 14 })}>
-              <div style={flex({ fontSize: 13, letterSpacing: 3, color: GOLD, fontWeight: 900 })}>CAMPEÓN</div>
+              <div style={flex({ fontSize: 13, color: champion ? p.trophy : p.muted, fontWeight: 700 })}>Campeón</div>
               <div
                 style={flex({
                   marginTop: 6,
                   width: 96,
                   height: 96,
-                  borderRadius: 16,
-                  border: `2px solid ${champion ? GOLD : LINE}`,
-                  background: "#161a24",
+                  borderRadius: 18,
+                  border: `2px solid ${champion ? p.trophy : p.line}`,
+                  background: p.surface,
                   alignItems: "center",
                   justifyContent: "center",
                   overflow: "hidden",
                 })}
               >
-                {champion && (championImg ?? img(champion)) ? (
+                {championSrc ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={(championImg ?? img(champion))!} width={92} height={92} alt="" style={{ objectFit: "contain", width: 92, height: 92 }} />
+                  <img src={championSrc} width={90} height={90} alt="" style={{ objectFit: "contain", width: 90, height: 90 }} />
                 ) : (
-                  <div style={flex({ fontSize: 34, color: LINE })}>?</div>
+                  <div style={flex({ fontSize: 32, color: p.connector })}>?</div>
                 )}
               </div>
-              <div style={flex({ marginTop: 6, fontSize: 14, fontWeight: 900, color: champion ? GOLD : MUTED, textTransform: "uppercase" })}>
+              <div style={flex({ marginTop: 6, fontSize: 14, fontWeight: 700, color: champion ? p.ink : p.muted })}>
                 {champion ? champion.name : "A definir"}
               </div>
             </div>
-            <div style={flex({ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 1.5, marginBottom: 4 })}>FINAL</div>
-            {final && <MatchBox m={final} img={img} wrap={wrap} width={POSTER.finalW - 16} />}
+            <div style={flex({ fontSize: 12, fontWeight: 500, color: p.muted, marginBottom: 4 })}>Final</div>
+            {final && <MatchBox m={final} img={img} wrap={wrap} p={p} width={POSTER.finalW - 16} />}
             {third && (
               <div style={flex({ flexDirection: "column", alignItems: "center", marginTop: 18 })}>
-                <div style={flex({ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 1.5, marginBottom: 4 })}>3.ER PUESTO</div>
-                <MatchBox m={third} img={img} wrap={wrap} width={POSTER.finalW - 16} />
+                <div style={flex({ fontSize: 12, fontWeight: 500, color: p.muted, marginBottom: 4 })}>Tercer puesto</div>
+                <MatchBox m={third} img={img} wrap={wrap} p={p} width={POSTER.finalW - 16} />
               </div>
             )}
           </div>
@@ -299,14 +332,14 @@ export function BracketPoster({
         {/* Mitad derecha (espejada) */}
         {[...halves].reverse().map((h, i) => (
           <div key={`r${h.round.id}`} style={flex({})}>
-            {i === 0 ? <Stub height={bodyH} /> : <Connector pairs={h.right.length / 2} height={bodyH} mirror />}
-            <Column items={h.right} height={bodyH} img={img} wrap={wrap} label={shortRoundName(h.round.name)} />
+            {i === 0 ? <Stub height={bodyH} p={p} /> : <Connector pairs={h.right.length / 2} height={bodyH} mirror p={p} />}
+            <Column items={h.right} height={bodyH} img={img} wrap={wrap} label={shortRoundName(h.round.name)} p={p} />
           </div>
         ))}
       </div>
 
-      <div style={flex({ height: POSTER.footerH, alignItems: "flex-end", justifyContent: "center", fontSize: 12, color: MUTED, letterSpacing: 2 })}>
-        MUNDIAL DE STICKERS PDM
+      <div style={flex({ height: POSTER.footerH, alignItems: "flex-end", justifyContent: "center", fontSize: 12, color: p.muted })}>
+        Mundial de Stickers PDM
       </div>
     </div>
   );

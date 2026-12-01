@@ -128,7 +128,7 @@ function StickerEditor({ sticker, onClose }: { sticker: StickerRow; onClose: () 
             imagen no modifica cómo se ve en ediciones ya jugadas.
           </p>
         )}
-        {msg && <p className={`mt-3 text-sm ${msg.ok ? "text-green-300" : "text-red-300"}`}>{msg.text}</p>}
+        {msg && <p className={`mt-3 text-sm ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</p>}
       </div>
     </div>
   );

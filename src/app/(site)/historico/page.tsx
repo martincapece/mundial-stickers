@@ -18,10 +18,10 @@ export default async function HistoryPage() {
         <div className="space-y-4">
           {history.map(({ tournament: t, champion, runnerUp, entryCount }) => (
             <Link key={t.id} href={`/mundial/${t.slug}`} className="figurita flex items-center gap-4 rounded-2xl p-4 transition hover:brightness-110">
-              <div className="display w-20 shrink-0 text-center text-4xl text-gold sm:w-24 sm:text-5xl">{t.year}</div>
+              <div className="display w-16 shrink-0 text-center text-3xl text-muted sm:w-20 sm:text-4xl">{t.year}</div>
               <div className="min-w-0 flex-1">
                 <div className="display truncate text-2xl">{t.name}</div>
-                <div className="mt-1 text-xs font-semibold uppercase tracking-wider text-faint">
+                <div className="mt-1 text-xs font-semibold text-faint">
                   {STATUS[t.status]}
                   {t.kind === "played" && entryCount > 0 && ` · ${entryCount} stickers`}
                   {t.kind === "historical_photo" && " · Foto del bracket"}

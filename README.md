@@ -38,7 +38,9 @@ npm run dev
 
 Entrá en http://localhost:3000 con `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
 
-¿Datos de prueba? `npx tsx scripts/seed.ts --demo` crea 13 integrantes (contraseña `demo`), 27 stickers de ejemplo y la edición 2026 en borrador. Sólo funciona con la base local.
+¿Datos de prueba? `npm run db:seed -- --demo` carga 13 integrantes (contraseña `demo`), 27 stickers y tres ediciones: 2024 con foto, 2025 cargada cruce por cruce y 2026 en juego (dieciseisavos publicados y octavos abiertos para votar). Funciona sólo en la base local.
+
+En las **versiones de prueba de Vercel** (Preview) esos mismos datos se cargan solos en el deploy, si la base de prueba está vacía y Blob está conectado a Preview. En producción no se cargan nunca.
 
 > Para empezar de cero en local: borrá las carpetas `.pglite` y `.uploads` y corré `npm run db:setup`.
 
