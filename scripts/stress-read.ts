@@ -15,7 +15,7 @@ if (!/^https?:\/\//.test(base)) {
 const BASE = base.replace(/\/$/, "");
 const VIEWERS = Number(process.env.STRESS_VIEWERS ?? 30);
 const MINUTES = Number(process.env.STRESS_MINUTES ?? 2);
-const PAGES = ["/", `/mundial/${slug}`, "/historico", `/mundial/${slug}`];
+let PAGES = ["/", `/mundial/${slug}`, "/historico", `/mundial/${slug}`];
 
 const live: number[] = [];
 const pages: number[] = [];
@@ -29,7 +29,7 @@ async function hit(path: string, bucket: number[]) {
     const res = await fetch(BASE + path, { redirect: "manual", headers: { "user-agent": "mundial-stress-read" } });
     await res.arrayBuffer();
     bucket.push(Date.now() - t0);
-    if (res.status >= 300) errors.push(`${res.status} ${path}`);
+    if (res.status >= 300 && !(path === "/votar" && res.status < 400)) errors.push(`${res.status} ${path}`);
   } catch (e) {
     errors.push(`${(e as Error).message} ${path}`);
   }
@@ -49,6 +49,12 @@ const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(
 
 (async () => {
   console.log(`→ ${BASE}: ${VIEWERS} pantallas durante ${MINUTES} min (sólo lectura)`);
+  // Si la edición todavía no existe (sitio sin datos), se prueban sólo las otras páginas.
+  const probe = await fetch(`${BASE}/mundial/${slug}`, { redirect: "manual" });
+  if (probe.status === 404) {
+    console.log(`· /mundial/${slug} todavía no existe: se prueban el inicio y la historia`);
+    PAGES = ["/", "/historico", "/votar"];
+  }
   await Promise.all(Array.from({ length: VIEWERS }, (_, i) => viewer(i)));
   const report = {
     consultasEnVivo: { n: live.length, p50: pct(live, 50), p95: pct(live, 95), max: Math.max(0, ...live) },

@@ -83,3 +83,15 @@ npm run stress:read -- https://TU-SITIO.vercel.app 2026
 
 Las versiones de prueba (Preview) de Vercel piden iniciar sesión en Vercel, así que esta
 prueba se corre contra el sitio de producción, que es público.
+
+### Resultado (1/12/2026, producción todavía sin datos)
+
+`https://mundial-stickers-one.vercel.app`, 30 pantallas durante 2 minutos:
+
+| Medida | Valor |
+| --- | --- |
+| Consultas del bracket en vivo | 1385 · p50 47 ms · p95 79 ms · máx 1,1 s |
+| Páginas (inicio, historia, votar) | 348 · p50 100 ms · p95 140 ms · máx 0,5 s |
+| Errores | **0** |
+
+Conviene repetirla una vez cargada la edición real (`npm run stress:read -- https://mundial-stickers-one.vercel.app 2026`).
