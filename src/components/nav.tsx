@@ -3,6 +3,7 @@
 import { Crown, Home, Shield, Swords, Trophy, Vote } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ThemeToggle } from "./theme-toggle";
 import { Avatar } from "./ui";
 
 type NavViewer = { displayName: string; avatarColor: string; avatarEmoji: string | null; isAdmin: boolean } | null;
@@ -42,6 +43,7 @@ export function TopBar({ viewer, bracketHref, pendingCount }: { viewer: NavViewe
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
           {viewer?.isAdmin && (
             <Link
               href="/admin"

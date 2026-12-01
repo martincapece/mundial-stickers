@@ -21,9 +21,15 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+/** Aplica el tema elegido (claro/oscuro) antes de dibujar la página, para que no parpadee. */
+const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${body.variable} h-full antialiased`}>
+    <html lang="es" className={`${body.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

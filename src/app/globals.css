@@ -26,8 +26,9 @@
   --font-display: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Oscuro: si la persona lo eligió con el botón, o si no eligió nada y el celular está en oscuro. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --color-bg: #1b1e25;
     --color-surface: #252a34;
     --color-surface-2: #2c313c;
@@ -45,9 +46,32 @@
     --color-warning: #f5c451;
   }
 }
+:root[data-theme="dark"] {
+  --color-bg: #1b1e25;
+  --color-surface: #252a34;
+  --color-surface-2: #2c313c;
+  --color-surface-3: #353b48;
+  --color-line: #333946;
+  --color-ink: #eceef2;
+  --color-muted: #9aa0ae;
+  --color-faint: #7e8494;
+  --color-accent: #2fc46f;
+  --color-on-accent: #0d1f14;
+  --color-trophy: #f2c14e;
+  --color-danger: #f87171;
+  --color-success: #4ade80;
+  --color-info: #7fb6ff;
+  --color-warning: #f5c451;
+}
 
 :root {
   color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 html,
