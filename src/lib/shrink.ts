@@ -22,8 +22,15 @@ export async function prepareUpload(file: File, maxSide = 2000): Promise<File> {
   return new File([blob], file.name.replace(/\.\w+$/, ".webp"), { type: "image/webp" });
 }
 
-/** "mono_gorila-2.webp" → "Mono gorila 2" */
+/**
+ * Nombre sugerido a partir del archivo: "Mono_LINYERA.png" → "Mono LINYERA".
+ * Sólo cambia los guiones bajos por espacios; respeta mayúsculas, guiones y el resto.
+ */
 export function nameFromFile(filename: string) {
-  const base = filename.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-  return base.charAt(0).toUpperCase() + base.slice(1);
+  return filename
+    .replace(/\.[^.]+$/, "")
+    .replace(/_+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
 }

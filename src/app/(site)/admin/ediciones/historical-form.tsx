@@ -4,7 +4,7 @@ import { ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createHistoricalAction, createStickerAction, updateHistoricalAction } from "@/app/actions/admin";
-import { prepareUpload } from "@/lib/shrink";
+import { nameFromFile, prepareUpload } from "@/lib/shrink";
 
 type Option = { id: number; name: string };
 type Spot = { mode: "existing" | "new"; id: string; name: string; file: File | null };
@@ -37,7 +37,12 @@ function SpotPicker({ label, spot, onChange, options, optional }: { label: strin
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
               className="hidden"
-              onChange={(e) => onChange({ ...spot, file: e.target.files?.[0] ?? null })}
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                // El nombre sale del archivo, salvo que ya hayas escrito otro a mano.
+                const auto = !spot.name.trim() || (spot.file && spot.name === nameFromFile(spot.file.name));
+                onChange({ ...spot, file, name: file && auto ? nameFromFile(file.name) : spot.name });
+              }}
             />
           </label>
         </div>
