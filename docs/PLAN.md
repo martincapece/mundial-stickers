@@ -547,3 +547,46 @@ La etapa 5 no bloquea jugar: se puede hacer mientras PDM III está en curso.
 ## 15. Estado (30 de noviembre de 2026)
 
 Etapas 0 a 5 implementadas: base y login, stickers, ediciones y bracket, imagen exportable, votación, resultados (decisión del admin, publicación, 3.er puesto, cascada), histórico (foto y cruce por cruce) y Hall of Fame. Quedan para la etapa 6 las ideas de la sección 3.2 en adelante (vista previa del link en WhatsApp, página de cada sticker, modo revelación, PWA con íconos PNG, etc.).
+
+## 16. Torneo anticipado, visor del bracket y bracket en vivo
+
+### Especificación
+
+1. **Torneo cargado de antemano.** El admin arma y confirma toda la edición antes de que entren los integrantes. Con el bracket confirmado ("Por arrancar"), cualquiera ve el bracket y los cruces, pero nadie puede votar hasta que el admin lance la primera ronda.
+2. **Visor del bracket para el celular.** El bracket completo se abre en pantalla completa: pellizcar con dos dedos para acercar o alejar, arrastrar para moverse, doble toque para acercar, botones +, − y "ver todo". Funciona en vertical y en horizontal. El botón "Cerrar" está siempre visible arriba a la derecha; también cierran el botón atrás del celular y Esc.
+3. **El bracket se actualiza al publicar.** Cada publicación invalida la caché de lecturas: la próxima vez que alguien abre o recarga, ve la ronda nueva.
+4. **Bracket en vivo (opcional).** El admin lo prende y apaga por edición (apagado por defecto). Prendido, las pantallas abiertas del bracket y del inicio se actualizan solas con un margen de 2,5 s.
+
+### Cuidado con la carga (punto 4)
+
+- Cada pantalla pregunta a `/api/live/<edición>` si algo cambió. La respuesta es mínima (prendido/apagado y una huella) y pública, así que la CDN la guarda 2 s: con todos mirando, el servidor responde una vez cada 2 s.
+- Esa ruta no lee la sesión ni pasa por la renovación de la cookie, para que la CDN la pueda cachear.
+- Las pantallas solo recargan si la huella cambió. Sin cambios, no hay trabajo extra.
+- Con el modo apagado, se pregunta cada 30 s (solo para enterarse si el admin lo prendió). Con la pantalla bloqueada o en otra pestaña, no se pregunta. Si falla, cada reintento espera el doble, hasta un minuto.
+- La huella sale de la vista pública: no cambia si alguien cambia su voto mientras los resultados están ocultos, así no deja adivinar votos.
+
+### Criterios de aceptación
+
+| # | Criterio | Cómo se verifica |
+|---|---|---|
+| 1.1 | Con el bracket confirmado, la edición aparece en el inicio y en `/mundial/<año>` con todos los cruces de la primera ronda y sus dos stickers. | Test `torneo cargado de antemano…` y revisión en el navegador |
+| 1.2 | Antes de lanzar la ronda, cualquier voto se rechaza ("Esta votación ya cerró") y "Votar" no muestra pendientes. | Test (rechazo en el servidor) |
+| 1.3 | Al lanzar la ronda, se puede votar. | Test |
+| 2.1 | "Bracket completo" muestra una vista previa entera, que se puede tocar, y un botón "Ver en pantalla completa". | Navegador |
+| 2.2 | En pantalla completa: pellizcar acerca y aleja dejando quieto el punto entre los dedos; arrastrar mueve; nunca se pierde el bracket fuera de la pantalla. | Tests de `src/lib/zoom.test.ts` y navegador |
+| 2.3 | Al girar el celular, el visor se reacomoda y el bracket entra entero en horizontal. | Test (ajuste en vertical y horizontal) y navegador apaisado |
+| 2.4 | "Cerrar" siempre visible y grande; atrás del celular y Esc también cierran; tocar un cruce (sin arrastrar) abre ese cruce. | Navegador |
+| 2.5 | Un arrastre o pellizco no abre un cruce por error. | Navegador |
+| 3.1 | Después de publicar una ronda, al recargar, el bracket muestra ganadores y la ronda siguiente. | Test de la huella y navegador |
+| 4.1 | El modo en vivo viene apagado; el admin lo prende y apaga desde la edición, y queda en la auditoría. | Test |
+| 4.2 | Prendido, una pantalla abierta muestra "En vivo" y se actualiza en 2,5 a 5 s después de un voto o publicación, sin recargar. | Navegador (dos pestañas) |
+| 4.3 | La huella no cambia sin cambios, cambia con votos y publicaciones, y no cambia si alguien solo cambia su voto con resultados ocultos. | Test |
+| 4.4 | `/api/live/<edición>` responde con `Cache-Control: public, … s-maxage=2` y sin cookies. | Navegador (encabezados) |
+| 4.5 | Los intervalos son 2,5 s en vivo, 30 s apagado y crecen hasta 1 minuto si hay errores. | Test |
+
+### Resultado de la verificación (1 de diciembre de 2026)
+
+- Tests automáticos: 56 en verde (1.1, 1.2, 1.3, 2.2, 2.3, 3.1, 4.1, 4.3, 4.5).
+- Navegador, celular en vertical (375 × 812) y horizontal (812 × 375): el visor abre a pantalla completa con el bracket entero, "Cerrar" grande arriba a la derecha, el pellizco acerca de 0,19× a 0,95× y el arrastre mueve sin desvíos (2.1 a 2.4).
+- `/api/live/2026`: responde `public, max-age=0, s-maxage=2, stale-while-revalidate=4`, sin cookies; prender el interruptor da `live: true` y un voto cambia la huella (4.4).
+- Pendiente de validar en un celular real: 4.2 (la pantalla se actualiza sola). El navegador de prueba no dibuja cuadros con el panel oculto, y React necesita eso para terminar de activar la página.

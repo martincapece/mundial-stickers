@@ -15,7 +15,8 @@ El torneo anual de stickers del grupo PDM: el admin arma cada edición (stickers
   - El admin siempre tiene la última palabra: puede **sentenciar** cualquier cruce abierto cuando quiera (se cierra con los votos que tenga y elige al ganador) y cambiar un ganador automático hasta publicar.
 - **Resultados ocultos** hasta que el admin publica la ronda. Opciones por edición: **resultados en tiempo real** (el conteo se ve mientras se vota) y **votos públicos** (se ve quién votó a cada sticker, donde ya se ve el conteo).
 - **3.er puesto opcional:** el admin decide si se juega. Si no, no aparece.
-- **Bracket** por ronda (ideal en el celular) y **completo** con zoom, en dos mitades como el póster de Canva.
+- **Bracket** por ronda (ideal en el celular) y **completo**, en dos mitades como el póster de Canva. El completo se abre en **pantalla completa**: pellizcar para hacer zoom, arrastrar, doble toque, y "Cerrar" siempre visible; funciona en vertical y horizontal.
+- **Bracket en vivo** (opcional, apagado por defecto): el admin lo prende y las pantallas abiertas se actualizan solas cada 2,5 s, con una consulta mínima cacheada en la CDN para no cargar el servidor.
 - **Imagen del bracket** para compartir por WhatsApp en cualquier momento (botón Compartir).
 - **Mensajes listos** para copiar al grupo al lanzar una ronda y al publicar resultados.
 - **Ediciones anteriores:** con la **foto del bracket** + podio, o **cruce por cruce** (sin votación).

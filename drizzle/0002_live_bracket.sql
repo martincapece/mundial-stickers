@@ -1,0 +1,1 @@
+ALTER TABLE "tournaments" ADD COLUMN "live_bracket" boolean DEFAULT false NOT NULL;

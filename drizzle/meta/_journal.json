@@ -15,6 +15,13 @@
       "when": 1796091368225,
       "tag": "0001_show_voters",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796150173900,
+      "tag": "0002_live_bracket",
+      "breakpoints": true
     }
   ]
 }

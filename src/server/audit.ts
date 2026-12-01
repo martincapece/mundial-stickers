@@ -47,6 +47,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "tournament.confirm": "Confirmó el bracket",
   "tournament.revert": "Volvió la edición a borrador",
   "tournament.cancel": "Canceló la edición",
+  "tournament.live_on": "Prendió el bracket en vivo",
+  "tournament.live_off": "Apagó el bracket en vivo",
   "tournament.delete": "Borró una edición",
   "tournament.voters": "Cambió el padrón",
   "tournament.finish": "Finalizó la edición",

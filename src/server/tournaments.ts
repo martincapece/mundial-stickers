@@ -372,6 +372,22 @@ export async function revertToDraft(actorId: number, id: number) {
   });
 }
 
+/** Prende o apaga el bracket en vivo (las pantallas abiertas se actualizan solas). */
+export async function setLiveBracket(actorId: number, id: number, on: boolean) {
+  await db.transaction(async (tx) => {
+    const t = await loadTournament(tx, id, true);
+    if (t.kind === "historical_photo") throw new AppError("INVALID", "Esta edición no tiene bracket para seguir en vivo.");
+    await tx.update(tournaments).set({ liveBracket: on }).where(eq(tournaments.id, id));
+    await audit(tx, {
+      actorId,
+      action: on ? "tournament.live_on" : "tournament.live_off",
+      entityType: "tournament",
+      entityId: id,
+      tournamentId: id,
+    });
+  });
+}
+
 export async function cancelTournament(actorId: number, id: number, reason: string | null) {
   await db.transaction(async (tx) => {
     const t = await loadTournament(tx, id, true);

@@ -87,6 +87,11 @@ export const tournaments = pgTable("tournaments", {
   liveResults: boolean("live_results").notNull().default(false),
   /** Si está activo, se ve quién votó a quién (cuando el conteo es visible). */
   showVoters: boolean("show_voters").notNull().default(false),
+  /**
+   * Bracket en vivo: las pantallas abiertas se actualizan solas cada ~2,5 s.
+   * Apagado por defecto; el admin lo prende cuando se juega en simultáneo.
+   */
+  liveBracket: boolean("live_bracket").notNull().default(false),
   status: text("status", { enum: ["draft", "ready", "in_progress", "finished", "cancelled"] })
     .notNull()
     .default("draft"),

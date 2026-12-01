@@ -21,6 +21,7 @@ import { listStickers } from "@/server/stickers";
 import { HistoricalForm } from "../historical-form";
 import { TournamentForm } from "../tournament-form";
 import { HistoricalRoundCard, PreviewLink, RoundCard, SkipThirdPlace, ThirdPlacePrompt } from "./control";
+import { LiveSwitch } from "./live-switch";
 import { BracketEditor, EntriesPicker, VotersPicker } from "./setup";
 
 export const metadata: Metadata = { title: "Edición" };
@@ -222,6 +223,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
       {t.status === "finished" && <Notice tone="ok">Edición finalizada. Sólo se pueden hacer correcciones excepcionales (quedan en la auditoría).</Notice>}
       {t.liveResults && <Notice tone="warn">Resultados en tiempo real activados: todos ven el conteo mientras se vota.</Notice>}
       {t.showVoters && <Notice tone="warn">Votos públicos activados: todos ven quién votó a cada sticker cuando se ve el conteo.</Notice>}
+      {!historical && (t.status === "ready" || t.status === "in_progress") && <LiveSwitch tournamentId={t.id} on={t.liveBracket} />}
 
       {historical &&
         [...main.slice(0, -1), ...(view.thirdPlace ? [view.thirdPlace] : []), ...main.slice(-1)].map((r) => <HistoricalRoundCard key={r.id} round={r} />)}
