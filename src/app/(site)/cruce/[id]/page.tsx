@@ -2,6 +2,7 @@ import { Check, ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Scoreboard } from "@/components/scoreboard";
 import { Notice, StickerImg, VoterList } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
 import { cachedMatchTournamentId, cachedTournamentById, cachedTournamentView } from "@/server/cached";
@@ -18,16 +19,21 @@ export async function generateMetadata({ params }: PageProps<"/cruce/[id]">): Pr
   return { title: `Cruce ${(await params).id}` };
 }
 
-function ResultSide({ e, votes, winner }: { e: EntryView | null; votes: number | null; winner: number | null }) {
+function ResultSide({ e, winner, voters }: { e: EntryView | null; winner: number | null; voters: MatchView["votersA"] }) {
   const won = winner !== null && e?.id === winner;
   const lost = winner !== null && !won;
   return (
-    <div className={`flex flex-col rounded-[20px] border-2 bg-surface p-2 ${won ? "border-accent" : "border-transparent"} ${lost ? "opacity-60" : ""}`}>
-      <StickerImg src={e?.full ?? e?.thumb} name={e?.name ?? "A definir"} className="checker aspect-square w-full" rounded="rounded-xl" />
-      <div className="flex items-baseline justify-between gap-2 px-1 pt-2 pb-1">
-        <span className="line-clamp-2 text-base font-bold leading-snug sm:text-lg">{e?.name ?? "A definir"}</span>
-        {votes !== null && <span className={`text-lg font-bold tabular-nums ${won ? "text-accent" : "text-muted"}`}>{votes}</span>}
-      </div>
+    <div className={`flex flex-col items-center text-center ${lost ? "opacity-60" : ""}`}>
+      <span className={`block w-full max-w-[11rem] rounded-full border-4 p-1 ${won ? "border-accent" : "border-surface-3"}`}>
+        <StickerImg src={e?.full ?? e?.thumb} name={e?.name ?? "A definir"} className="checker aspect-square w-full" rounded="rounded-full" />
+      </span>
+      <span className="mt-2 line-clamp-2 text-base font-bold leading-snug">{e?.name ?? "A definir"}</span>
+      {won && <span className="mt-0.5 text-sm font-medium text-accent">Pasa de ronda</span>}
+      {voters && (
+        <span className="mt-1 block">
+          <VoterList voters={voters} />
+        </span>
+      )}
     </div>
   );
 }
@@ -64,10 +70,20 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
       <Link href={`/mundial/${t.slug}`} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
         <ChevronLeft className="h-4 w-4" /> {t.name}
       </Link>
-      <div className="mb-4">
-        <div className="text-sm text-muted">{where}</div>
-        <h1 className="display mt-0.5 text-2xl sm:text-3xl">{headline(m)}</h1>
-      </div>
+      <h1 className="display mb-3 text-2xl sm:text-3xl">{headline(m)}</h1>
+      {!m.isBye && m.a && m.b && (
+        <div className="mb-5">
+          <Scoreboard
+            where={where}
+            aName={m.a.name}
+            bName={m.b.name}
+            votesA={m.votesA}
+            votesB={m.votesB}
+            live={m.status === "open" && liveCounts !== null}
+            winner={m.winnerId === null ? null : m.winnerId === m.a.id ? "a" : "b"}
+          />
+        </div>
+      )}
 
       {m.status === "open" && m.a && m.b ? (
         <>
@@ -90,16 +106,10 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
         </>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:gap-5">
-            <ResultSide e={m.a} votes={m.votesA} winner={m.winnerId} />
-            <ResultSide e={m.b} votes={m.votesB} winner={m.winnerId} />
+          <div className="grid grid-cols-2 gap-4 sm:gap-6">
+            <ResultSide e={m.a} winner={m.winnerId} voters={voters?.a ?? null} />
+            <ResultSide e={m.b} winner={m.winnerId} voters={voters?.b ?? null} />
           </div>
-          {voters && (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5">
-              <VoterList voters={voters.a} align="start" />
-              <VoterList voters={voters.b} align="start" />
-            </div>
-          )}
           <div className="mt-6 space-y-3 text-center text-sm text-muted">
             {m.isBye && <p>Este sticker pasó directo a la siguiente ronda.</p>}
             {(m.status === "waiting" || m.status === "ready") && !m.isBye && <p>La votación de este cruce todavía no arrancó.</p>}
