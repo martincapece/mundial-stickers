@@ -6,17 +6,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
   changeResultAction,
-  closeMatchAction,
   closeRoundAction,
   decideMatchAction,
   launchRoundAction,
   previewResultChangeAction,
   publishRoundAction,
+  sentenceMatchAction,
   recordHistoricalResultAction,
   setThirdPlaceAction,
 } from "@/app/actions/admin";
 import { CopyButton } from "@/components/share-buttons";
-import { Avatar, AvatarStack, StatusPill, StickerImg } from "@/components/ui";
+import { Avatar, StatusPill, StickerImg, VoterNames } from "@/components/ui";
 import { ROUND_STATUS_LABEL } from "@/domain/lifecycle";
 import type { EntryView, MatchView, RoundView } from "@/server/queries";
 
@@ -72,8 +72,10 @@ function EntryLine({
   return (
     <div className={`flex items-center gap-2 ${lose ? "opacity-45" : ""}`}>
       <StickerImg src={e?.thumb} name={e?.name ?? "—"} size={34} className="checker" rounded="rounded-lg" />
-      <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${win ? "text-gold" : ""}`}>{e?.name ?? "A definir"}</span>
-      {voters && voters.length > 0 && <AvatarStack voters={voters} max={4} />}
+      <div className="min-w-0 flex-1">
+        <div className={`truncate text-sm font-semibold ${win ? "text-gold" : ""}`}>{e?.name ?? "A definir"}</div>
+        {voters && <VoterNames voters={voters} />}
+      </div>
       {votes !== null && <span className={`display text-xl tabular-nums ${win ? "text-gold" : "text-muted"}`}>{votes}</span>}
     </div>
   );
@@ -95,6 +97,7 @@ function MatchAdminRow({
   const winB = m.winnerId !== null && m.winnerId === m.b?.id;
   const leader = m.votesA !== null && m.votesB !== null && m.votesA !== m.votesB ? (m.votesA > m.votesB ? m.a?.id : m.b?.id) : null;
   const missing = m.status === "open" ? voters.filter((v) => !voted?.includes(v.id)) : [];
+  const [sentencing, setSentencing] = useState(false);
 
   return (
     <div className={`rounded-xl bg-surface-2 p-3 ${m.status === "pending_decision" ? "ring-1 ring-red-400/50" : ""}`}>
@@ -131,18 +134,38 @@ function MatchAdminRow({
             </span>
           )}
           {missing.length > 8 && <span> · faltan {missing.length}</span>}
-          <button
-            type="button"
-            className="btn-ghost mt-2 min-h-9 w-full py-1.5"
-            disabled={pending}
-            onClick={() => {
-              if (confirm("¿Sentenciar este cruce? Se cierra con los votos que tiene ahora y elegís vos al ganador. El resto de la ronda sigue abierta.")) {
-                run(() => closeMatchAction(m.id));
-              }
-            }}
-          >
-            <Gavel className="h-4 w-4" /> Sentenciar este cruce
-          </button>
+          {!sentencing ? (
+            <button type="button" className="btn-ghost mt-2 min-h-9 w-full py-1.5" disabled={pending} onClick={() => setSentencing(true)}>
+              <Gavel className="h-4 w-4" /> Sentenciar este cruce
+            </button>
+          ) : (
+            m.a &&
+            m.b && (
+              <div className="mt-2 rounded-lg border border-line p-2">
+                <div className="mb-1.5 text-ink">¿Quién gana? Queda cerrado con los votos que tiene ahora.</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[m.a, m.b].map((e) => (
+                    <button
+                      key={e.id}
+                      type="button"
+                      disabled={pending}
+                      className="btn min-h-10 truncate border border-line bg-surface-3 px-2 py-2 text-xs"
+                      onClick={() => {
+                        if (confirm(`¿Sentenciar el cruce? Gana ${e.name}, con los votos que tiene ahora.`)) {
+                          run(() => sentenceMatchAction(m.id, e.id), () => setSentencing(false));
+                        }
+                      }}
+                    >
+                      Gana <span className="truncate">{e.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="mt-1.5 w-full text-xs text-muted hover:text-ink" onClick={() => setSentencing(false)}>
+                  Cancelar
+                </button>
+              </div>
+            )
+          )}
         </div>
       )}
 

@@ -74,6 +74,7 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
             loginHref={viewer ? null : `/entrar?next=/cruce/${m.id}`}
             notVoterReason={viewer && !view.isVoter ? "No estás en el padrón de esta edición." : null}
             nextHref={pendingOthers.length ? nextHref : null}
+            voters={m.votersA && m.votersB ? { a: m.votersA, b: m.votersB } : null}
           />
           <p className="mt-6 text-center text-sm text-muted">
             {m.votedCount} de {view.voterCount} ya votaron.{" "}
@@ -85,12 +86,6 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
               "El resultado se conoce cuando se publique la ronda."
             )}
           </p>
-          {m.votersA && m.votersB && (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-6">
-              <VoterList voters={m.votersA} />
-              <VoterList voters={m.votersB} />
-            </div>
-          )}
         </>
       ) : (
         <>

@@ -57,6 +57,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "round.publish": "Publicó una ronda",
   "match.decide": "Eligió al ganador de un cruce",
   "match.close": "Sentenció (cerró) un cruce",
+  "match.sentence": "Sentenció un cruce y eligió al ganador",
   "match.change_result": "Cambió un resultado publicado",
   "third_place.play": "Habilitó el 3.er puesto",
   "third_place.skip": "Salteó el 3.er puesto",

@@ -113,17 +113,20 @@ type Chip = { id: number; name: string; color: string; emoji: string | null };
 
 /** Quiénes votaron a un sticker (sólo con votos públicos). */
 export function VoterList({ voters, align = "center" }: { voters: Chip[]; align?: "center" | "start" }) {
-  if (voters.length === 0) return <div className={`text-xs text-faint ${align === "center" ? "text-center" : ""}`}>Nadie</div>;
+  const cls = `text-sm leading-relaxed ${align === "center" ? "text-center" : ""}`;
+  if (voters.length === 0) return <p className={`${cls} text-faint`}>Nadie</p>;
   return (
-    <div className={`flex flex-wrap gap-1 ${align === "center" ? "justify-center" : ""}`}>
-      {voters.map((v) => (
-        <span key={v.id} className="inline-flex items-center gap-1 rounded-full bg-surface-3 py-0.5 pl-0.5 pr-2 text-xs font-semibold">
-          <Avatar name={v.name} color={v.color} emoji={v.emoji} size={18} />
-          {v.name}
-        </span>
-      ))}
-    </div>
+    <p className={cls}>
+      <span className="text-muted">Lo votaron: </span>
+      {voters.map((v) => v.name).join(", ")}
+    </p>
   );
+}
+
+/** Versión compacta de la lista de nombres, para tarjetas. */
+export function VoterNames({ voters }: { voters: Chip[] }) {
+  if (voters.length === 0) return null;
+  return <p className="line-clamp-2 text-xs text-muted">{voters.map((v) => v.name).join(", ")}</p>;
 }
 
 /** Fila compacta de avatares (+N si son muchos). */

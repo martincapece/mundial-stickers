@@ -136,29 +136,38 @@ export async function closeRound(actorId: number, roundId: number) {
 }
 
 /**
- * "Sentenciar": el admin cierra un cruce abierto cuando quiere, voten cuantos voten.
- * Se congela el conteo que tenga en ese momento y el cruce queda esperando que elija al ganador
- * (con el que va ganando sugerido). El resto de la ronda sigue abierta.
+ * "Sentenciar": el admin termina un cruce abierto cuando quiere, voten cuantos voten,
+ * y elige al ganador en el mismo paso. El conteo queda exactamente con los votos que
+ * hubo hasta ese momento (si iba 5-0, queda 5-0). El resto de la ronda sigue abierta.
  */
-export async function closeSingleMatch(actorId: number, matchId: number) {
+export async function sentenceMatch(actorId: number, matchId: number, winnerEntryId: number) {
   await db.transaction(async (tx) => {
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).limit(1).for("update");
     if (!m) throw new AppError("NOT_FOUND", "No existe el cruce.");
     if (m.status !== "open") throw new AppError("NOT_OPEN", "Este cruce no está abierto.");
+    if (winnerEntryId !== m.entryAId && winnerEntryId !== m.entryBId) throw new AppError("INVALID_ENTRY", "Ese sticker no juega este cruce.");
     const { a, b } = await countVotes(tx, m);
     const now = new Date();
-    // Siempre queda en manos del admin, aunque hayan votado todos.
     await tx
       .update(matches)
-      .set({ status: "pending_decision", votesA: a, votesB: b, closedBy: "admin", closedAt: now, winnerEntryId: null, resolution: null })
+      .set({
+        status: "decided",
+        votesA: a,
+        votesB: b,
+        closedBy: "admin",
+        closedAt: now,
+        decidedAt: now,
+        winnerEntryId,
+        resolution: "admin",
+      })
       .where(eq(matches.id, matchId));
     await audit(tx, {
       actorId,
-      action: "match.close",
+      action: "match.sentence",
       entityType: "match",
       entityId: matchId,
       tournamentId: m.tournamentId,
-      after: { votesA: a, votesB: b },
+      after: { winnerEntryId, votesA: a, votesB: b },
     });
   });
 }

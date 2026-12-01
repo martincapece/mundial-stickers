@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { removeVoteAction, voteAction } from "@/app/actions/vote";
-import { StickerImg } from "@/components/ui";
+import { StickerImg, VoterList } from "@/components/ui";
 
 type Side = { id: number; name: string; full: string | null; thumb: string | null };
+type Chip = { id: number; name: string; color: string; emoji: string | null };
 
 export function VotePanel({
   matchId,
@@ -18,6 +19,7 @@ export function VotePanel({
   loginHref,
   notVoterReason,
   nextHref,
+  voters,
 }: {
   matchId: number;
   a: Side;
@@ -27,6 +29,8 @@ export function VotePanel({
   loginHref: string | null;
   notVoterReason: string | null;
   nextHref: string | null;
+  /** Quiénes votaron a cada sticker (sólo con votos públicos y el conteo visible). */
+  voters?: { a: Chip[]; b: Chip[] } | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -102,6 +106,13 @@ export function VotePanel({
           <span className="display text-lg text-gold sm:text-2xl">VS</span>
         </div>
       </div>
+
+      {voters && (
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-6">
+          <VoterList voters={voters.a} />
+          <VoterList voters={voters.b} />
+        </div>
+      )}
 
       <div className="mt-5 flex flex-col items-center gap-3 text-center">
         {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}

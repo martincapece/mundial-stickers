@@ -301,12 +301,12 @@ export async function closeRoundAction(roundId: number) {
   }, "Votación cerrada.");
 }
 
-export async function closeMatchAction(matchId: number) {
+export async function sentenceMatchAction(matchId: number, winnerEntryId: number) {
   return runAction(async () => {
     const admin = await requireAdmin();
-    await play.closeSingleMatch(admin.id, matchId);
+    await play.sentenceMatch(admin.id, matchId, winnerEntryId);
     refresh();
-  });
+  }, "Cruce sentenciado.");
 }
 
 export async function decideMatchAction(matchId: number, winnerEntryId: number) {

@@ -443,21 +443,23 @@ describe("sentenciar un cruce", () => {
     for (let i = 1; i <= 3; i++) await play.castVote(voters[i], m.id, m.entryAId!);
     await play.castVote(voters[4], m.id, m.entryBId!);
 
-    await play.closeSingleMatch(adminId, m.id);
-    const [closed] = await db.select().from(matches).where(eq(matches.id, m.id));
-    expect(closed.status).toBe("pending_decision");
-    expect([closed.votesA, closed.votesB]).toEqual([3, 1]);
+    // Sentencia en un paso: gana el que iba perdiendo y el conteo queda tal cual (3-1, no suma 14).
+    await play.sentenceMatch(adminId, m.id, m.entryBId!);
+    const [done] = await db.select().from(matches).where(eq(matches.id, m.id));
+    expect(done.status).toBe("decided");
+    expect(done.winnerEntryId).toBe(m.entryBId);
+    expect([done.votesA, done.votesB]).toEqual([3, 1]);
     // El otro cruce de la ronda sigue abierto y se puede votar.
     const [stillOpen] = await db.select().from(matches).where(eq(matches.id, other.id));
     expect(stillOpen.status).toBe("open");
     await play.castVote(voters[1], other.id, other.entryAId!);
     // El sentenciado ya no acepta votos.
     await expect(play.castVote(voters[5], m.id, m.entryAId!)).rejects.toThrow(/cerró/);
-    // El admin elige al que iba perdiendo: el conteo queda como estaba.
-    await play.decideMatch(adminId, m.id, m.entryBId!);
-    const [decided] = await db.select().from(matches).where(eq(matches.id, m.id));
-    expect(decided.winnerEntryId).toBe(m.entryBId);
-    expect([decided.votesA, decided.votesB]).toEqual([3, 1]);
-    await expect(play.closeSingleMatch(adminId, m.id)).rejects.toThrow(/no está abierto/);
+    // Se puede sentenciar a favor del que va perdiendo: queda 1-0 para el otro, con el ganador elegido.
+    await play.sentenceMatch(adminId, other.id, other.entryBId!);
+    const [zero] = await db.select().from(matches).where(eq(matches.id, other.id));
+    expect([zero.votesA, zero.votesB]).toEqual([1, 0]);
+    expect(zero.winnerEntryId).toBe(other.entryBId);
+    await expect(play.sentenceMatch(adminId, m.id, m.entryAId!)).rejects.toThrow(/no está abierto/);
   });
 });

@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import type { EntryView, MatchView } from "@/server/queries";
-import { AvatarStack, StatusPill, StickerImg } from "./ui";
+import { StatusPill, StickerImg, VoterNames } from "./ui";
 
 type Chip = { id: number; name: string; color: string; emoji: string | null };
 
@@ -27,7 +27,7 @@ function Side({
         </div>
         {voters && voters.length > 0 && (
           <div className="mt-1">
-            <AvatarStack voters={voters} />
+            <VoterNames voters={voters} />
           </div>
         )}
         {mine && (
