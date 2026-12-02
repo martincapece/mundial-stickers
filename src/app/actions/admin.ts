@@ -71,6 +71,15 @@ export async function generateInviteAction(id: number) {
   });
 }
 
+export async function resetAllAccessAction() {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+    const out = await peopleSvc.resetAllAccess(admin.id);
+    refresh();
+    return out;
+  });
+}
+
 /* ───────────── Stickers ───────────── */
 
 export async function createStickerAction(formData: FormData) {

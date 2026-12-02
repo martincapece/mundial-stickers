@@ -37,6 +37,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "person.invite": "Generó un link de invitación",
   "person.revoke_sessions": "Cerró las sesiones de una persona",
   "person.set_password": "Le cambió la contraseña a una persona",
+  "people.reset_access": "Reinició los accesos de todos y generó links nuevos",
   "sticker.archive": "Archivó un sticker",
   "sticker.unarchive": "Restauró un sticker",
   "sticker.delete": "Borró un sticker",

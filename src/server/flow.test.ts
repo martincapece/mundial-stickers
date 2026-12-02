@@ -607,3 +607,23 @@ describe("cambios con el bracket ya confirmado (antes de lanzar la primera ronda
     await expect(tour.swapSlots(tid, 0, 1)).rejects.toThrow(/votó/);
   });
 });
+
+describe("empezar de cero con los accesos", () => {
+  it("borra contraseñas y sesiones de todos menos el admin, y da un link nuevo que funciona", async () => {
+    const peopleSvc = await import("./people");
+    const [before] = await db.select().from(people).where(eq(people.id, voters[1]));
+    const [adminBefore] = await db.select().from(people).where(eq(people.id, adminId));
+    const list = await peopleSvc.resetAllAccess(adminId);
+    expect(list.length).toBeGreaterThanOrEqual(13);
+    expect(list.some((x) => x.id === adminId)).toBe(false);
+    const [after] = await db.select().from(people).where(eq(people.id, voters[1]));
+    expect(after.passwordHash).toBeNull();
+    expect(after.sessionVersion).toBe(before.sessionVersion + 1);
+    const [adminAfter] = await db.select().from(people).where(eq(people.id, adminId));
+    expect(adminAfter.sessionVersion).toBe(adminBefore.sessionVersion);
+    const mine = list.find((x) => x.id === voters[1])!;
+    const s = await peopleSvc.acceptInvite(mine.token, "nueva-clave-1");
+    expect(s.uid).toBe(voters[1]);
+    await expect(peopleSvc.acceptInvite(mine.token, "otra-clave-2")).rejects.toThrow(/venció|usó/);
+  });
+});

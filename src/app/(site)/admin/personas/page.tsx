@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { listPeople } from "@/server/people";
-import { NewPersonForm, PersonCard } from "./people-admin";
+import { NewPersonForm, PersonCard, ResetAllAccess } from "./people-admin";
 
 export const metadata: Metadata = { title: "Personas" };
 
@@ -21,8 +21,9 @@ export default async function PeoplePage() {
         title="Personas"
         subtitle={`${list.filter((p) => p.active).length} integrantes activos. Cada uno entra con su link de invitación y elige su contraseña.`}
       />
-      <div className="mb-6">
+      <div className="mb-6 space-y-3">
         <NewPersonForm />
+        <ResetAllAccess origin={origin} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {list.map((p) => (

@@ -1,11 +1,12 @@
 "use client";
 
-import { KeyRound, Link2, LogOut, Pencil, UserPlus } from "lucide-react";
+import { Check, KeyRound, Link2, LogOut, Pencil, RotateCcw, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   createPersonAction,
   generateInviteAction,
+  resetAllAccessAction,
   revokeSessionsAction,
   setPasswordAction,
   setPersonActiveAction,
@@ -26,6 +27,46 @@ export type PersonRow = {
   hasPassword: boolean;
   inviteActive: boolean;
 };
+
+/** El mensaje de WhatsApp con el link de invitación de una persona. */
+function inviteMessage(origin: string, name: string, username: string | null, token: string) {
+  return `🏆 *Mundial de Stickers PDM*\n${name}, entrá con este link y elegí tu contraseña para votar:\n${origin}/invitacion/${token}\n\nTu usuario es: ${username}`;
+}
+
+/**
+ * Copia un texto que todavía está llegando del servidor. El pedido al portapapeles se hace en el
+ * mismo toque (Safari lo exige; si se espera a la respuesta, no copia nada). Si no se puede, false.
+ */
+function copyWhenReady(text: Promise<string | null>): Promise<boolean> {
+  const fallback = async () => {
+    try {
+      const t = await text;
+      if (t === null) return false;
+      await navigator.clipboard.writeText(t);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      const blob = text.then((t) => {
+        if (t === null) throw new Error("sin texto");
+        return new Blob([t], { type: "text/plain" });
+      });
+      return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]).then(
+        () => true,
+        () => fallback(),
+      );
+    }
+  } catch {
+    // sigue abajo
+  }
+  return fallback();
+}
+
+/** Aviso entre tarjetas: al generar un link, las demás esconden el suyo (que no quede uno viejo a mano). */
+const INVITE_EVENT = "mundial:invite-shown";
 
 export function NewPersonForm() {
   const [pending, start] = useTransition();
@@ -84,10 +125,20 @@ export function PersonCard({ p, isMe, origin }: { p: PersonRow; isMe: boolean; o
   const [newPassword, setNewPassword] = useState("");
   const router = useRouter();
 
+  const [copied, setCopied] = useState<boolean | null>(null);
   const link = invite ? `${origin}/invitacion/${invite}` : null;
-  const waText = link
-    ? `🏆 *Mundial de Stickers PDM*\n${p.displayName}, entrá con este link y elegí tu contraseña para votar:\n${link}\n\nTu usuario es: ${p.username}`
-    : "";
+  const waText = invite ? inviteMessage(origin, p.displayName, p.username, invite) : "";
+
+  useEffect(() => {
+    const onOther = (e: Event) => {
+      if ((e as CustomEvent<number>).detail !== p.id) {
+        setInvite(null);
+        setCopied(null);
+      }
+    };
+    window.addEventListener(INVITE_EVENT, onOther);
+    return () => window.removeEventListener(INVITE_EVENT, onOther);
+  }, [p.id]);
 
   return (
     <div className={`card p-4 ${p.active ? "" : "opacity-60"}`}>
@@ -148,14 +199,26 @@ export function PersonCard({ p, isMe, origin }: { p: PersonRow; isMe: boolean; o
             type="button"
             className="btn-ghost min-h-9 py-1.5"
             disabled={pending}
-            onClick={() =>
+            onClick={() => {
+              setCopied(null);
+              setMsg(null);
+              window.dispatchEvent(new CustomEvent(INVITE_EVENT, { detail: p.id }));
+              const generated = generateInviteAction(p.id).then((r) => {
+                if (r.ok && r.data) {
+                  setInvite(r.data);
+                  return inviteMessage(origin, p.displayName, p.username, r.data);
+                }
+                if (!r.ok) setMsg(r.error);
+                return null;
+              });
+              // El mensaje se copia solo, en el mismo toque.
+              const copying = copyWhenReady(generated);
               start(async () => {
-                const r = await generateInviteAction(p.id);
-                if (r.ok && r.data) setInvite(r.data);
-                else if (!r.ok) setMsg(r.error);
+                const text = await generated;
+                if (text !== null) setCopied(await copying);
                 router.refresh();
-              })
-            }
+              });
+            }}
           >
             <Link2 className="h-4 w-4" /> {p.hasPassword ? "Link para resetear" : "Link de invitación"}
           </button>
@@ -243,6 +306,12 @@ export function PersonCard({ p, isMe, origin }: { p: PersonRow; isMe: boolean; o
 
       {link && (
         <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3">
+          {copied === true && (
+            <div className="flex items-center gap-1.5 text-sm font-bold text-success" role="status">
+              <Check className="h-4 w-4" /> Mensaje de {p.displayName} copiado. Pegalo en su chat.
+            </div>
+          )}
+          {copied === false && <div className="text-sm text-warning">No se pudo copiar solo: tocá «Copiar mensaje».</div>}
           <div className="break-all text-xs text-muted">{link}</div>
           <div className="flex flex-wrap gap-2">
             <CopyButton text={waText} label="Copiar mensaje" className="btn-primary min-h-9 py-1.5" />
@@ -255,5 +324,109 @@ export function PersonCard({ p, isMe, origin }: { p: PersonRow; isMe: boolean; o
       )}
       {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
     </div>
+  );
+}
+
+/**
+ * Empezar de cero: borra las contraseñas de todos (menos los admins), cierra sus sesiones,
+ * invalida los links viejos y muestra uno nuevo para cada uno, para ir copiando y mandando.
+ */
+export function ResetAllAccess({ origin }: { origin: string }) {
+  const [pending, start] = useTransition();
+  const [list, setList] = useState<{ id: number; name: string; username: string; token: string }[] | null>(null);
+  const [sent, setSent] = useState<Set<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function copy(id: number, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      window.prompt("Copiá el mensaje:", text);
+    }
+    setSent((prev) => new Set(prev).add(id));
+  }
+
+  if (!list) {
+    return (
+      <details className="card">
+        <summary className="cursor-pointer list-none p-4 text-sm">
+          <span className="font-bold">Empezar de cero con los accesos</span>{" "}
+          <span className="text-muted">· si se mezclaron los links y no sabés a quién le mandaste cuál</span>
+        </summary>
+        <div className="space-y-3 border-t border-line p-4 text-sm">
+          <p className="text-muted">
+            Se borran las contraseñas de todos (menos la tuya), se cierran sus sesiones y los links que mandaste dejan de servir. Después te muestro
+            un link nuevo para cada uno, para que los copies y los mandes de a uno. Los votos no se tocan.
+          </p>
+          <button
+            type="button"
+            className="btn-danger"
+            disabled={pending}
+            onClick={() => {
+              if (!confirm("¿Reiniciar los accesos de todos? Van a tener que entrar de nuevo con el link nuevo que les mandes.")) return;
+              start(async () => {
+                const r = await resetAllAccessAction();
+                if (r.ok && r.data) {
+                  setList(r.data);
+                  setError(null);
+                } else if (!r.ok) setError(r.error);
+                router.refresh();
+              });
+            }}
+          >
+            <RotateCcw className="h-4 w-4" /> {pending ? "Reiniciando…" : "Reiniciar accesos de todos"}
+          </button>
+          {error && <p className="text-danger">{error}</p>}
+        </div>
+      </details>
+    );
+  }
+
+  return (
+    <section className="card border-accent/40 p-4">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="display text-xl">Links nuevos</h2>
+        <span className="text-sm font-bold text-accent">
+          Mandados {sent.size} de {list.length}
+        </span>
+      </div>
+      <p className="mb-3 text-xs text-muted">
+        Tocá «Copiar» y pegalo en el chat de esa persona. Los links se ven sólo acá: no cierres esta pantalla hasta mandarlos todos (si se cierra, generá
+        el de cada uno desde su tarjeta).
+      </p>
+      {list.length === 0 && <p className="text-sm text-muted">No hay nadie más con usuario.</p>}
+      <div className="space-y-2">
+        {list.map((x) => {
+          const text = inviteMessage(origin, x.name, x.username, x.token);
+          const done = sent.has(x.id);
+          return (
+            <div key={x.id} className={`flex flex-wrap items-center gap-2 rounded-xl p-2.5 ${done ? "bg-success/10" : "bg-surface-2"}`}>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-bold">{x.name}</div>
+                <div className="text-xs text-muted">@{x.username}</div>
+              </div>
+              {done && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-success">
+                  <Check className="h-3.5 w-3.5" /> Copiado
+                </span>
+              )}
+              <button type="button" className={done ? "btn-ghost min-h-9 py-1.5" : "btn-primary min-h-9 py-1.5"} onClick={() => copy(x.id, text)}>
+                {done ? "Copiar otra vez" : "Copiar"}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-ghost min-h-9 py-1.5"
+                onClick={() => setSent((prev) => new Set(prev).add(x.id))}
+              >
+                WhatsApp
+              </a>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

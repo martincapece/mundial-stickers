@@ -1,7 +1,7 @@
 import "server-only";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { people } from "@/db/schema";
 import { AppError } from "@/lib/errors";
@@ -135,6 +135,39 @@ export async function generateInvite(actorId: number, id: number): Promise<strin
     await audit(tx, { actorId, action: "person.invite", entityType: "person", entityId: id });
   });
   return token;
+}
+
+/**
+ * Empezar de cero con los accesos de todos (menos los admins): se borran las contraseñas,
+ * se cierran las sesiones abiertas, se invalidan los links viejos y se genera uno nuevo para cada uno.
+ * Devuelve los links nuevos en claro (se ven una sola vez).
+ */
+export async function resetAllAccess(actorId: number) {
+  const list = await db
+    .select()
+    .from(people)
+    .where(and(eq(people.active, true), isNotNull(people.username), ne(people.role, "admin")))
+    .orderBy(asc(people.displayName));
+  const out: { id: number; name: string; username: string; token: string }[] = [];
+  await db.transaction(async (tx) => {
+    for (const p of list) {
+      const token = randomBytes(24).toString("base64url");
+      await tx
+        .update(people)
+        .set({
+          passwordHash: null,
+          inviteTokenHash: hashToken(token),
+          inviteExpiresAt: new Date(Date.now() + INVITE_DAYS * 86400_000),
+          failedLogins: 0,
+          lockedUntil: null,
+          sessionVersion: sql`${people.sessionVersion} + 1`,
+        })
+        .where(eq(people.id, p.id));
+      out.push({ id: p.id, name: p.displayName, username: p.username!, token });
+    }
+    await audit(tx, { actorId, action: "people.reset_access", entityType: "person", after: { people: out.map((o) => o.id) } });
+  });
+  return out;
 }
 
 export async function findInvite(token: string) {
