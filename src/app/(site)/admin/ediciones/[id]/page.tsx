@@ -134,6 +134,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
             tournamentId={t.id}
             stickers={stickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb }))}
             selected={entries.map((e) => e.stickerId)}
+            drawnSize={placedCount > 0 ? t.bracketSize : null}
           />
           {stickers.length === 0 && (
             <p className="mt-3 text-sm text-muted">
@@ -178,7 +179,14 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
   }
 
   /* ───── En juego / terminada ───── */
-  const [view, participation, origin] = await Promise.all([getTournamentView(t, admin), getParticipation(t.id), originOf()]);
+  const editable = t.kind === "played" && t.status === "ready";
+  const [view, participation, origin, editStickers, editEntries] = await Promise.all([
+    getTournamentView(t, admin),
+    getParticipation(t.id),
+    originOf(),
+    editable ? listStickers({ sort: "name" }) : Promise.resolve([]),
+    editable ? getTournamentEntries(t.id) : Promise.resolve([]),
+  ]);
   const voted: Record<number, number[]> = {};
   for (const [matchId, set] of participation.byMatch) voted[matchId] = [...set];
 
@@ -219,6 +227,39 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
             Volver a borrador
           </ActionButton>
         </Notice>
+      )}
+      {editable && t.bracketSize && (
+        <details className="card group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 sm:p-5">
+            <div>
+              <div className="display text-2xl">Cambiar inscriptos o cruces</div>
+              <div className="text-sm text-muted">Sumar a uno que faltaba, intercambiar stickers o volver a sortear. Se puede hasta lanzar la primera ronda.</div>
+            </div>
+            <span className="text-muted transition group-open:rotate-180">▾</span>
+          </summary>
+          <div className="space-y-6 border-t border-line p-4 sm:p-5">
+            <EntriesPicker
+              tournamentId={t.id}
+              stickers={editStickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb }))}
+              selected={editEntries.map((e) => e.stickerId)}
+              drawnSize={t.bracketSize}
+              live
+            />
+            <BracketEditor
+              tournamentId={t.id}
+              size={t.bracketSize}
+              slots={(() => {
+                const slots: (number | null)[] = Array.from({ length: t.bracketSize }, () => null);
+                for (const e of editEntries) if (e.slot !== null && e.slot < t.bracketSize) slots[e.slot] = e.id;
+                return slots;
+              })()}
+              entries={editEntries.map((e) => ({ id: e.id, name: e.name, thumb: e.thumb }))}
+              drawMethod={t.drawMethod}
+              seed={t.drawSeed}
+              live
+            />
+          </div>
+        </details>
       )}
       {t.status === "finished" && <Notice tone="ok">Edición finalizada. Sólo se pueden hacer correcciones excepcionales (quedan en la auditoría).</Notice>}
       {t.liveResults && <Notice tone="warn">Resultados en tiempo real activados: todos ven el conteo mientras se vota.</Notice>}

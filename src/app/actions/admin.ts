@@ -153,8 +153,8 @@ export async function updateTournamentAction(id: number, formData: FormData) {
 
 export async function setEntriesAction(id: number, stickerIds: number[]) {
   return runAction(async () => {
-    await requireAdmin();
-    await tour.setEntries(id, stickerIds);
+    const admin = await requireAdmin();
+    await tour.setEntries(id, stickerIds, admin.id);
     refresh();
   }, "Inscripción guardada.");
 }

@@ -39,10 +39,16 @@ export function EntriesPicker({
   tournamentId,
   stickers,
   selected,
+  drawnSize = null,
+  live = false,
 }: {
   tournamentId: number;
   stickers: { id: number; name: string; thumb: string | null }[];
   selected: number[];
+  /** Tamaño del bracket ya armado (null = todavía no se sorteó ni se ubicó a nadie). */
+  drawnSize?: number | null;
+  /** El bracket ya está confirmado y visible: los cambios se ven al instante. */
+  live?: boolean;
 }) {
   const [sel, setSel] = useState(new Set(selected));
   const [q, setQ] = useState("");
@@ -51,6 +57,8 @@ export function EntriesPicker({
   const list = useMemo(() => stickers.filter((s) => s.name.toLowerCase().includes(q.toLowerCase())), [stickers, q]);
   const n = sel.size;
   const size = n >= MIN_ENTRIES && n <= MAX_ENTRIES ? bracketSizeFor(n) : null;
+  const resize = drawnSize !== null && size !== null && size !== drawnSize;
+  const added = [...sel].filter((id) => !selected.includes(id)).length;
   const toggle = (id: number) =>
     setSel((prev) => {
       const next = new Set(prev);
@@ -107,10 +115,29 @@ export function EntriesPicker({
         })}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary" disabled={!dirty || pending} onClick={() => run(() => setEntriesAction(tournamentId, [...sel]))}>
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={!dirty || pending}
+          onClick={() => {
+            if (resize && !confirm(`Con ${n} stickers el bracket pasa de ${drawnSize} a ${size} lugares, así que se sortea todo de nuevo. ¿Seguir?`)) return;
+            run(() => setEntriesAction(tournamentId, [...sel]));
+          }}
+        >
           {pending ? "Guardando…" : "Guardar inscripción"}
         </button>
-        {dirty && <span className="text-xs text-accent">Hay cambios sin guardar. Guardar borra el bracket armado.</span>}
+        {dirty && (
+          <span className="text-xs text-accent">
+            {drawnSize === null
+              ? "Hay cambios sin guardar."
+              : resize
+                ? `Con ${n} stickers el bracket pasa de ${drawnSize} a ${size} lugares: se sortea de nuevo.`
+                : added > 0
+                  ? "Los nuevos se suman al sorteo, contra alguien que pasaba directo. El resto no se mueve."
+                  : "El resto del sorteo no se mueve."}
+            {live && " Se ve al instante en el bracket publicado."}
+          </span>
+        )}
         <Msg msg={msg} />
       </div>
     </div>
@@ -183,6 +210,7 @@ export function BracketEditor({
   entries,
   drawMethod,
   seed,
+  live = false,
 }: {
   tournamentId: number;
   size: number;
@@ -190,6 +218,8 @@ export function BracketEditor({
   entries: SlotEntry[];
   drawMethod: string | null;
   seed: string | null;
+  /** Bracket ya confirmado: se puede intercambiar y volver a sortear, y se ve al instante. */
+  live?: boolean;
 }) {
   const [selected, setSelected] = useState<{ kind: "slot"; slot: number } | { kind: "entry"; id: number } | null>(null);
   const { pending, msg, run } = useAction();
@@ -243,13 +273,23 @@ export function BracketEditor({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-primary" disabled={pending} onClick={() => run(() => drawBracketAction(tournamentId))}>
-          <Dices className="h-4 w-4" /> {drawMethod ? "Volver a sortear" : "Sortear"}
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={pending}
+          onClick={() => {
+            if (live && !confirm("¿Volver a sortear todos los cruces? El bracket cambia para todos.")) return;
+            run(() => drawBracketAction(tournamentId));
+          }}
+        >
+          <Dices className="h-4 w-4" /> {drawMethod || live ? "Volver a sortear" : "Sortear"}
         </button>
-        <button type="button" className="btn-ghost" disabled={pending} onClick={() => run(() => clearBracketAction(tournamentId))}>
-          <Eraser className="h-4 w-4" /> Vaciar (armado manual)
-        </button>
-        {selected?.kind === "slot" && slots[selected.slot] !== null && (
+        {!live && (
+          <button type="button" className="btn-ghost" disabled={pending} onClick={() => run(() => clearBracketAction(tournamentId))}>
+            <Eraser className="h-4 w-4" /> Vaciar (armado manual)
+          </button>
+        )}
+        {!live && selected?.kind === "slot" && slots[selected.slot] !== null && (
           <button
             type="button"
             className="btn-ghost"
@@ -268,7 +308,9 @@ export function BracketEditor({
           ? selected.kind === "entry"
             ? "Ahora tocá el lugar donde va."
             : "Tocá otro lugar para intercambiarlos."
-          : "Tocá un lugar y después otro para intercambiarlos. Los lugares vacíos son BYE (pasa directo)."}{" "}
+          : live
+            ? "Tocá un sticker y después otro para intercambiarlos. Se ve al instante en el bracket publicado."
+            : "Tocá un lugar y después otro para intercambiarlos. Los lugares vacíos son BYE (pasa directo)."}{" "}
         {byes > 0 && `Este bracket tiene ${byes} BYE.`}
       </p>
 

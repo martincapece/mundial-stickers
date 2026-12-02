@@ -530,3 +530,80 @@ describe("torneo cargado de antemano y bracket en vivo", () => {
     expect(liveVersion(await publicView())).not.toBe(v1);
   });
 });
+
+describe("cambios con el bracket ya confirmado (antes de lanzar la primera ronda)", () => {
+  let tid = 0;
+  let base: number[] = [];
+  const late: number[] = [];
+  const loadT = async () => (await db.select().from(tournaments).where(eq(tournaments.id, tid)))[0];
+  const slotsOf = async () =>
+    new Map((await db.select().from(entries).where(eq(entries.tournamentId, tid))).map((e) => [e.stickerId, e.slot] as const));
+  const firstRound = async () => {
+    const [r1] = await db.select().from(rounds).where(and(eq(rounds.tournamentId, tid), eq(rounds.number, 1)));
+    return db.select().from(matches).where(eq(matches.roundId, r1.id));
+  };
+
+  beforeAll(async () => {
+    base = (await db.select().from(stickers)).slice(0, 6).map((s) => s.id);
+    for (let i = 1; i <= 3; i++) late.push((await db.insert(stickers).values({ name: `Tarde ${i}` }).returning())[0].id);
+    const t = await tour.createTournament(adminId, { name: "Cambios", year: 2027, editionNumber: 4, description: null, liveResults: false });
+    tid = t.id;
+    await tour.setEntries(tid, base);
+    await tour.drawBracket(adminId, tid, "cambios");
+    await tour.confirmBracket(adminId, tid);
+  });
+
+  it("suma uno tarde sin tocar el sorteo: juega contra uno que pasaba directo", async () => {
+    const before = await slotsOf();
+    await tour.setEntries(tid, [...base, late[0]], adminId);
+    const t = await loadT();
+    expect(t.status).toBe("ready");
+    const after = await slotsOf();
+    for (const s of base) expect(after.get(s)).toBe(before.get(s));
+    const slot = after.get(late[0])!;
+    expect(slot).not.toBeNull();
+    expect([...after.values()]).toContain(slot ^ 1);
+    const r1 = await firstRound();
+    expect(r1.filter((m) => !m.isBye)).toHaveLength(3);
+    expect(r1.filter((m) => m.isBye)).toHaveLength(1);
+  });
+
+  it("intercambia dos stickers con el bracket confirmado", async () => {
+    const before = await slotsOf();
+    const [x, y] = [base[0], base[1]];
+    await tour.swapSlots(tid, before.get(x)!, before.get(y)!);
+    const after = await slotsOf();
+    expect(after.get(x)).toBe(before.get(y));
+    expect(after.get(y)).toBe(before.get(x));
+    expect((await loadT()).status).toBe("ready");
+  });
+
+  it("vuelve a sortear con el bracket confirmado", async () => {
+    await tour.drawBracket(adminId, tid, "otra-semilla");
+    const t = await loadT();
+    expect(t.status).toBe("ready");
+    expect(t.drawSeed).toBe("otra-semilla");
+  });
+
+  it("si el bracket cambia de tamaño, se sortea de nuevo", async () => {
+    await tour.setEntries(tid, [...base, ...late], adminId); // 9 → bracket de 16
+    const t = await loadT();
+    expect(t.status).toBe("ready");
+    expect(t.bracketSize).toBe(16);
+    expect(t.drawMethod).toBe("random");
+    expect([...(await slotsOf()).values()].every((s) => s !== null)).toBe(true);
+  });
+
+  it("si algo no cierra, no cambia nada", async () => {
+    await expect(tour.setEntries(tid, base.slice(0, 2), adminId)).rejects.toThrow(/al menos/);
+    expect((await loadT()).status).toBe("ready");
+    expect((await slotsOf()).size).toBe(9);
+  });
+
+  it("una vez que arrancó la votación, ya no se puede", async () => {
+    const r1 = await firstRound();
+    const m = r1.find((x) => !x.isBye)!;
+    await db.update(matches).set({ openedAt: new Date() }).where(eq(matches.id, m.id));
+    await expect(tour.swapSlots(tid, 0, 1)).rejects.toThrow(/votó/);
+  });
+});
