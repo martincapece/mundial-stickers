@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { listStickers, type StickerSort } from "@/server/stickers";
+import { listStickerNames, listStickers, type StickerSort } from "@/server/stickers";
 import { StickerGrid } from "./sticker-editor";
 import { StickerUploader } from "./uploader";
 
@@ -12,7 +12,7 @@ export default async function StickersPage({ searchParams }: PageProps<"/admin/s
   const q = typeof sp.q === "string" ? sp.q : "";
   const sort = (["recent", "name", "oldest"].includes(String(sp.orden)) ? sp.orden : "recent") as StickerSort;
   const archived = sp.archivados === "1";
-  const stickers = await listStickers({ q, sort, archived });
+  const [stickers, names] = await Promise.all([listStickers({ q, sort, archived }), archived ? [] : listStickerNames()]);
 
   const link = (patch: Record<string, string | null>) => {
     const p = new URLSearchParams();
@@ -27,7 +27,7 @@ export default async function StickersPage({ searchParams }: PageProps<"/admin/s
       <PageHeader title="Stickers" subtitle={`${stickers.length} ${archived ? "archivados" : "en el catálogo"}`} />
       {!archived && (
         <div className="mb-6">
-          <StickerUploader />
+          <StickerUploader existing={names} />
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2">

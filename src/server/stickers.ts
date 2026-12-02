@@ -44,6 +44,12 @@ export async function listStickers(opts: { q?: string; sort?: StickerSort; archi
   return rows.map((r) => ({ ...r, animated: r.animated ?? false }));
 }
 
+/** Todos los nombres del catálogo (también los archivados), para avisar si se sube uno repetido. */
+export async function listStickerNames() {
+  const rows = await db.select({ name: stickers.name }).from(stickers);
+  return rows.map((r) => r.name);
+}
+
 export async function getSticker(id: number) {
   const [row] = await db
     .select({ sticker: stickers, image: stickerImages })
