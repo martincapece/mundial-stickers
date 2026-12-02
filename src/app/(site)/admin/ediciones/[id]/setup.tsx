@@ -13,7 +13,7 @@ import {
   unplaceSlotAction,
 } from "@/app/actions/admin";
 import { Avatar, StickerImg } from "@/components/ui";
-import { bracketSizeFor, MAX_ENTRIES, MIN_ENTRIES, roundSpecs } from "@/domain/bracket";
+import { bracketSizeFor, isPreliminary, MAX_ENTRIES, MIN_ENTRIES, roundName, roundSpecs, shortRoundName } from "@/domain/bracket";
 
 function useAction() {
   const [pending, start] = useTransition();
@@ -65,7 +65,9 @@ export function EntriesPicker({
         <span className="rounded-full bg-accent/15 px-3 py-1 font-bold text-accent">{n} inscriptos</span>
         {size ? (
           <span className="text-muted">
-            Bracket de {size} · {roundSpecs(size).length} rondas · {size - n} BYE
+            {isPreliminary(size, n)
+              ? `Ronda previa de ${n - size / 2} cruces · ${size - n} pasan directo a ${shortRoundName(roundName(size / 2))} · ${roundSpecs(size).length} rondas`
+              : `Bracket de ${size} · ${roundSpecs(size).length} rondas · ${size - n} BYE`}
           </span>
         ) : (
           <span className="text-muted">Mínimo {MIN_ENTRIES}, máximo {MAX_ENTRIES}</span>

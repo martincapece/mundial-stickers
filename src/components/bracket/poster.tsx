@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { shortRoundName, splitHalves } from "@/domain/bracket";
+import { isPreliminaryRound, shortRoundName, splitHalves } from "@/domain/bracket";
 import type { EntryView, MatchView, TournamentView } from "@/server/queries";
 
 /*
@@ -8,6 +8,8 @@ import type { EntryView, MatchView, TournamentView } from "@/server/queries";
  * - De ahí en adelante sólo va la imagen del que pasa (el nombre ya se leyó al principio),
  *   cada vez un poco más grande, hasta el campeón en el centro.
  * - Los que quedan afuera se ven apagados; las líneas del cruce que se está votando, en verde.
+ * - Si hay ronda previa (la mayoría pasa directo, por ejemplo 70 en un bracket de 128), el póster
+ *   arranca en la ronda siguiente y los pocos cruces de la previa van chiquitos por afuera.
  * Usa sólo estilos en línea y flexbox para que el MISMO componente sirva en la web
  * y en la imagen exportable (next/og, que no entiende Tailwind ni CSS grid).
  */
@@ -67,6 +69,12 @@ const G = {
   labelH: 26,
   pad: 32,
   minBodyH: 420,
+  // Brackets grandes (más de 16 por lado): un poco más compactos.
+  denseLeafH: 58,
+  denseLeafImg: 48,
+  // Columna de la ronda previa.
+  preW: 150,
+  preImg: 26,
 };
 
 type Img = (e: EntryView) => string | null;
@@ -75,7 +83,14 @@ type Wrap = (m: MatchView, node: ReactNode) => ReactNode;
 type Slot = { entry: EntryView | null; votes: number | null; lost: boolean; won: boolean };
 type Pair = { match: MatchView; a: Slot; b: Slot };
 /** Una columna de una mitad: los que juegan esa ronda. */
-type Col = { label: string; pairs: Pair[]; final: boolean };
+type Col = {
+  label: string;
+  pairs: Pair[];
+  final: boolean;
+  /** Sólo en la primera columna, si hubo previa: el cruce de la previa que alimenta cada lugar (null = pasó directo). */
+  feeders?: (Pair | null)[];
+  feedersLabel?: string;
+};
 
 const flex = (s: CSSProperties = {}): CSSProperties => ({ display: "flex", ...s });
 
@@ -92,7 +107,10 @@ function slot(m: MatchView, side: "a" | "b"): Slot {
 
 /** Arma las columnas de cada mitad (de afuera hacia el centro). */
 function sides(view: TournamentView) {
-  const rounds = view.mainRounds;
+  const all = view.mainRounds;
+  // Ronda previa: el póster arranca en la siguiente y la previa va aparte, por afuera.
+  const pre = all.length > 2 && isPreliminaryRound(all[0].matches) ? all[0] : null;
+  const rounds = pre ? all.slice(1) : all;
   const left: Col[] = [];
   const right: Col[] = [];
   rounds.forEach((r, i) => {
@@ -110,6 +128,14 @@ function sides(view: TournamentView) {
     left.push({ label, pairs: toPairs(h.left), final: false });
     right.push({ label, pairs: toPairs(h.right), final: false });
   });
+  if (pre && left[0] && right[0]) {
+    // El cruce k de cada mitad de la previa alimenta el lugar k de la primera columna.
+    const h = splitHalves(pre.matches);
+    const feed = (ms: MatchView[]) => ms.map((m) => (m.isBye ? null : { match: m, a: slot(m, "a"), b: slot(m, "b") }));
+    left[0].feeders = feed(h.left);
+    right[0].feeders = feed(h.right);
+    left[0].feedersLabel = right[0].feedersLabel = shortRoundName(pre.name);
+  }
   return { left, right };
 }
 
@@ -119,15 +145,19 @@ const slotsIn = (c: Col) => (c.final ? 1 : c.pairs.length * 2);
 function geometry(view: TournamentView) {
   const { left } = sides(view);
   const leaves = left[0] ? slotsIn(left[0]) : 1;
-  const bodyH = Math.max(leaves * G.leafH, G.minBodyH);
+  const dense = leaves > 16;
+  const leafH = dense ? G.denseLeafH : G.leafH;
+  const leafImg = dense ? G.denseLeafImg : G.leafImg;
+  const bodyH = Math.max(leaves * leafH, G.minBodyH);
   // Cada ronda tiene la mitad de lugares, así que el sticker puede crecer un poco.
   const imgs = left.map((c, j) => {
-    if (j === 0) return G.leafImg;
+    if (j === 0) return leafImg;
     const space = bodyH / slotsIn(c);
     return Math.round(Math.min(space * 0.72, (c.final ? 118 : 72 + 12 * j))); // tope por ronda
   });
   const colW = imgs.map((s, j) => (j === 0 ? s + 6 + G.labelW : s + 10));
-  const side = colW.reduce((a, w) => a + w, 0) + left.length * G.connW;
+  const preW = left[0]?.feeders ? G.preW + G.connW : 0;
+  const side = colW.reduce((a, w) => a + w, 0) + left.length * G.connW + preW;
   const width = G.pad * 2 + side * 2 + G.centerW;
   const height = G.headerH + G.labelH + bodyH + G.footerH + G.pad;
   return { bodyH, imgs, colW, width, height };
@@ -189,11 +219,28 @@ function Votes({ s, p, style }: { s: Slot; p: PosterPalette; style?: CSSProperti
 }
 
 /** Primera ronda: el sticker y su nombre. */
-function Leaf({ s, h, mirror, img, p }: { s: Slot; h: number; mirror: boolean; img: Img; p: PosterPalette }) {
-  const name = s.entry ? s.entry.name : "Pasa directo";
+function Leaf({
+  s,
+  h,
+  size,
+  waiting,
+  mirror,
+  img,
+  p,
+}: {
+  s: Slot;
+  h: number;
+  size: number;
+  /** El lugar espera al ganador de la previa (si no, vacío = pasa directo). */
+  waiting: boolean;
+  mirror: boolean;
+  img: Img;
+  p: PosterPalette;
+}) {
+  const name = s.entry ? s.entry.name : waiting ? "A definir" : "Pasa directo";
   return (
     <div style={flex({ height: h, alignItems: "center", flexDirection: mirror ? "row-reverse" : "row", gap: 6, opacity: s.lost ? 0.42 : 1 })}>
-      {s.entry ? <Sticker entry={s.entry} size={G.leafImg} img={img} p={p} /> : <div style={flex({ width: G.leafImg })} />}
+      {s.entry || waiting ? <Sticker entry={s.entry} size={size} img={img} p={p} /> : <div style={flex({ width: size })} />}
       <div
         style={flex({
           width: G.labelW,
@@ -265,7 +312,11 @@ function Column({
   const slotH = col.final ? bodyH : pairH / 2;
   const align = j === 0 ? (mirror ? "flex-start" : "flex-end") : "center";
   const one = (s: Slot) =>
-    j === 0 ? <Leaf s={s} h={slotH} mirror={mirror} img={img} p={p} /> : <Node s={s} h={slotH} size={imgs[j]} mirror={mirror} img={img} p={p} />;
+    j === 0 ? (
+      <Leaf s={s} h={slotH} size={imgs[0]} waiting={!!col.feeders} mirror={mirror} img={img} p={p} />
+    ) : (
+      <Node s={s} h={slotH} size={imgs[j]} mirror={mirror} img={img} p={p} />
+    );
   return (
     <div style={flex({ flexDirection: "column", width: colW[j] })}>
       <div style={flex({ height: G.labelH, alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: p.muted })}>
@@ -301,6 +352,106 @@ function Connector({ col, bodyH, mirror, p }: { col: Col; bodyH: number; mirror:
           const stroke = `${pair.match.status === "open" ? 2.5 : 1.5}px solid ${pair.match.status === "open" ? p.accent : p.connector}`;
           return (
             <div key={pair.match.id} style={flex({ height: bodyH / n, position: "relative" })}>
+              <div
+                style={{
+                  display: "flex",
+                  position: "absolute",
+                  top: "25%",
+                  bottom: "25%",
+                  [mirror ? "right" : "left"]: 0,
+                  width: G.connW / 2,
+                  borderTop: stroke,
+                  borderBottom: stroke,
+                  [mirror ? "borderLeft" : "borderRight"]: stroke,
+                }}
+              />
+              <div style={{ display: "flex", position: "absolute", top: "50%", [mirror ? "left" : "right"]: 0, width: G.connW / 2, borderTop: stroke }} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Un sticker de la previa, chiquito: imagen, nombre y votos en una línea. */
+function Mini({ s, h, mirror, img, p }: { s: Slot; h: number; mirror: boolean; img: Img; p: PosterPalette }) {
+  return (
+    <div
+      style={flex({
+        height: h,
+        width: G.preW,
+        alignItems: "center",
+        flexDirection: mirror ? "row-reverse" : "row",
+        gap: 4,
+        opacity: s.lost ? 0.42 : 1,
+      })}
+    >
+      <Sticker entry={s.entry} size={G.preImg} img={img} p={p} />
+      <div
+        style={flex({
+          flexGrow: 1,
+          flexShrink: 1,
+          justifyContent: mirror ? "flex-end" : "flex-start",
+          fontSize: 11,
+          lineHeight: 1.1,
+          fontWeight: s.won ? 800 : 600,
+          color: s.entry ? p.ink : p.muted,
+          overflow: "hidden",
+          whiteSpace: "nowrap",
+        })}
+      >
+        {s.entry ? s.entry.name : "A definir"}
+      </div>
+      {s.votes !== null && s.entry && (
+        <div style={flex({ fontSize: 11, fontWeight: 800, color: s.won ? p.accent : p.muted, flexShrink: 0 })}>{String(s.votes)}</div>
+      )}
+    </div>
+  );
+}
+
+/** Los cruces de la previa, por afuera de la primera columna, a la altura del lugar que alimentan. */
+function PreColumn({ col, bodyH, mirror, img, wrap, p }: { col: Col; bodyH: number; mirror: boolean; img: Img; wrap?: Wrap; p: PosterPalette }) {
+  const feeders = col.feeders ?? [];
+  const h = bodyH / Math.max(1, feeders.length);
+  return (
+    <div style={flex({ flexDirection: "column", width: G.preW })}>
+      <div style={flex({ height: G.labelH, alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: p.muted })}>
+        {col.feedersLabel ?? ""}
+      </div>
+      <div style={flex({ flexDirection: "column", height: bodyH })}>
+        {feeders.map((f, k) => {
+          if (!f) return <div key={`v${k}`} style={flex({ height: h })} />;
+          const node = (
+            <div style={flex({ flexDirection: "column", height: h, width: G.preW })}>
+              <Mini s={f.a} h={h / 2} mirror={mirror} img={img} p={p} />
+              <Mini s={f.b} h={h / 2} mirror={mirror} img={img} p={p} />
+            </div>
+          );
+          return (
+            <div key={f.match.id} style={flex({ height: h })}>
+              {wrap ? wrap(f.match, node) : node}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Líneas de la previa: sólo donde hubo cruce. */
+function PreConnector({ col, bodyH, mirror, p }: { col: Col; bodyH: number; mirror: boolean; p: PosterPalette }) {
+  const feeders = col.feeders ?? [];
+  const h = bodyH / Math.max(1, feeders.length);
+  return (
+    <div style={flex({ flexDirection: "column", paddingTop: G.labelH })}>
+      <div style={flex({ flexDirection: "column", height: bodyH, width: G.connW })}>
+        {feeders.map((f, k) => {
+          if (!f) return <div key={`v${k}`} style={flex({ height: h })} />;
+          const open = f.match.status === "open";
+          const stroke = `${open ? 2.5 : 1.5}px solid ${open ? p.accent : p.connector}`;
+          return (
+            <div key={f.match.id} style={flex({ height: h, position: "relative" })}>
               <div
                 style={{
                   display: "flex",
@@ -367,6 +518,11 @@ export function BracketPoster({
       );
       return mirror ? [link, column] : [column, link];
     });
+    if (cols[0]?.feeders) {
+      const preCol = <PreColumn key="pre" col={cols[0]} bodyH={geo.bodyH} mirror={mirror} img={img} wrap={wrap} p={p} />;
+      const preLink = <PreConnector key="prek" col={cols[0]} bodyH={geo.bodyH} mirror={mirror} p={p} />;
+      parts.unshift(mirror ? [preLink, preCol] : [preCol, preLink]);
+    }
     const flat = (mirror ? [...parts].reverse() : parts).flat();
     return <div style={flex({})}>{flat}</div>;
   };

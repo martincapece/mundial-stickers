@@ -289,7 +289,7 @@ export async function confirmBracket(actorId: number, id: number) {
       .where(eq(tournamentVoters.tournamentId, id));
     if (voters === 0 && t.kind === "played") throw new AppError("NO_VOTERS", "El padrón está vacío: agregá a quienes votan.");
 
-    const specs = roundSpecs(size);
+    const specs = roundSpecs(size, list.length);
     const total = specs.length;
     const roundIds = new Map<number, number>();
     for (const spec of specs) {

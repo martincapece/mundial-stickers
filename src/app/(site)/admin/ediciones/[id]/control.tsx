@@ -15,8 +15,10 @@ import {
   recordHistoricalResultAction,
   setThirdPlaceAction,
 } from "@/app/actions/admin";
+import { ByeList } from "@/components/match-card";
 import { CopyButton } from "@/components/share-buttons";
 import { Avatar, StatusPill, StickerImg, VoterNames } from "@/components/ui";
+import { matchNumber } from "@/domain/bracket";
 import { ROUND_STATUS_LABEL } from "@/domain/lifecycle";
 import type { EntryView, MatchView, RoundView } from "@/server/queries";
 
@@ -83,11 +85,13 @@ function EntryLine({
 
 function MatchAdminRow({
   m,
+  num,
   voters,
   voted,
   onChangeResult,
 }: {
   m: MatchView;
+  num: number;
   voters: Voter[];
   voted: number[] | undefined;
   onChangeResult: (m: MatchView) => void;
@@ -102,7 +106,7 @@ function MatchAdminRow({
   return (
     <div className={`rounded-xl bg-surface-2 p-3 ${m.status === "pending_decision" ? "ring-1 ring-danger/50" : ""}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-faint">Cruce {m.position + 1}</span>
+        <span className="text-[11px] font-bold text-faint">Cruce {num}</span>
         <div className="flex items-center gap-2">
           {m.closedBy === "auto" && <span className="text-[10px] font-bold text-accent">Votaron todos</span>}
           <StatusPill status={m.status} isBye={m.isBye} adminView />
@@ -310,10 +314,17 @@ export function RoundCard({
           )}
           {error && <p className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {round.matches.map((m) => (
-              <MatchAdminRow key={m.id} m={m} voters={voters} voted={voted[m.id]} onChangeResult={setChanging} />
-            ))}
+            {round.matches
+              .filter((m) => !m.isBye)
+              .map((m) => (
+                <MatchAdminRow key={m.id} m={m} num={matchNumber(m, round.matches)} voters={voters} voted={voted[m.id]} onChangeResult={setChanging} />
+              ))}
           </div>
+          {round.matches.some((m) => m.isBye) && (
+            <div className="mt-2">
+              <ByeList matches={round.matches} />
+            </div>
+          )}
         </div>
       )}
       {changing && <ChangeResultDialog m={changing} onClose={() => setChanging(null)} />}
@@ -454,16 +465,23 @@ export function HistoricalRoundCard({ round }: { round: RoundView }) {
         </div>
       </div>
       <div className="grid gap-2 border-t border-line px-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
-        {round.matches.map((m) => (
-          <HistoricalMatchRow key={m.id} m={m} onChangeResult={setChanging} />
-        ))}
+        {round.matches
+          .filter((m) => !m.isBye)
+          .map((m) => (
+            <HistoricalMatchRow key={m.id} m={m} num={matchNumber(m, round.matches)} onChangeResult={setChanging} />
+          ))}
       </div>
+      {round.matches.some((m) => m.isBye) && (
+        <div className="px-4 pb-4">
+          <ByeList matches={round.matches} />
+        </div>
+      )}
       {changing && <ChangeResultDialog m={changing} onClose={() => setChanging(null)} />}
     </section>
   );
 }
 
-function HistoricalMatchRow({ m, onChangeResult }: { m: MatchView; onChangeResult: (m: MatchView) => void }) {
+function HistoricalMatchRow({ m, num: matchNum, onChangeResult }: { m: MatchView; num: number; onChangeResult: (m: MatchView) => void }) {
   const { pending, error, run } = useRun();
   const [a, setA] = useState("");
   const [b, setB] = useState("");
@@ -473,7 +491,7 @@ function HistoricalMatchRow({ m, onChangeResult }: { m: MatchView; onChangeResul
   return (
     <div className="rounded-xl bg-surface-2 p-3">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-bold text-faint">Cruce {m.position + 1}</span>
+        <span className="text-[11px] font-bold text-faint">Cruce {matchNum}</span>
         <StatusPill status={m.status} isBye={m.isBye} />
       </div>
       {m.isBye ? (

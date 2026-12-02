@@ -65,20 +65,53 @@ export function roundName(competitorsLeft: number): string {
 }
 
 export const THIRD_PLACE_NAME = "Tercer puesto";
+export const PRELIMINARY_NAME = "Ronda previa";
 
 /** Nombre corto para pestañas y la imagen exportable. */
 export function shortRoundName(name: string): string {
-  return name.replace(" de final", "").replace("Dieciseisavos", "16avos").replace("Treintaidosavos", "32avos");
+  return name
+    .replace(" de final", "")
+    .replace("Dieciseisavos", "16avos")
+    .replace("Treintaidosavos", "32avos")
+    .replace(PRELIMINARY_NAME, "Previa");
+}
+
+/**
+ * ¿La primera ronda es una "ronda previa"? Pasa cuando la mayoría pasa directo (BYE):
+ * por ejemplo, 70 stickers en un bracket de 128 → 6 cruces de verdad y 58 directo a 32avos.
+ */
+export function isPreliminary(size: number, entrants: number) {
+  const byes = size - entrants;
+  const real = entrants - size / 2;
+  return byes > real;
+}
+
+/** Lo mismo, mirando los cruces ya generados de una ronda. */
+export function isPreliminaryRound(roundMatches: { isBye: boolean }[]) {
+  const byes = roundMatches.filter((m) => m.isBye).length;
+  return byes > roundMatches.length - byes;
+}
+
+/**
+ * Número de cruce para mostrar: si la ronda tiene BYE, se cuentan sólo los cruces de verdad
+ * (así una previa de 6 cruces va del 1 al 6 y no salta al 59).
+ */
+export function matchNumber(m: { id: number; position: number; isBye: boolean }, roundMatches: { id: number; position: number; isBye: boolean }[]) {
+  if (!roundMatches.some((x) => x.isBye)) return m.position + 1;
+  const real = roundMatches.filter((x) => !x.isBye).sort((a, b) => a.position - b.position);
+  const i = real.findIndex((x) => x.id === m.id);
+  return i >= 0 ? i + 1 : m.position + 1;
 }
 
 export type RoundSpec = { number: number; name: string; matchCount: number };
 
-export function roundSpecs(size: number): RoundSpec[] {
+export function roundSpecs(size: number, entrants = size): RoundSpec[] {
   const total = roundCountFor(size);
   const specs: RoundSpec[] = [];
   for (let r = 1; r <= total; r++) {
     const competitors = size / 2 ** (r - 1);
-    specs.push({ number: r, name: roundName(competitors), matchCount: competitors / 2 });
+    const name = r === 1 && total > 1 && isPreliminary(size, entrants) ? PRELIMINARY_NAME : roundName(competitors);
+    specs.push({ number: r, name, matchCount: competitors / 2 });
   }
   return specs;
 }

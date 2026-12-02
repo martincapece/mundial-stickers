@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { BracketViewer } from "@/components/bracket/bracket-viewer";
 import { RoundTabs, ViewSwitch } from "@/components/bracket/bracket-views";
 import { BracketPoster, posterSize } from "@/components/bracket/poster";
-import { MatchCard } from "@/components/match-card";
+import { RoundMatches } from "@/components/match-card";
 import { LiveRefresher } from "@/components/live-refresher";
 import { Confetti, Podium } from "@/components/podium";
 import { ShareImageButton } from "@/components/share-buttons";
@@ -90,11 +90,7 @@ export default async function MundialPage({ params }: PageProps<"/mundial/[slug]
         name: r.name,
         status: r.status,
         content: r.matches.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {r.matches.map((m) => (
-              <MatchCard key={m.id} m={m} label={r.matches.length > 1 ? `Cruce ${m.position + 1}` : r.name} />
-            ))}
-          </div>
+          <RoundMatches matches={r.matches} roundName={r.name} nextName={view.mainRounds.find((x) => x.number === r.number + 1 && !r.isThirdPlace)?.name} />
         ) : (
           <EmptyState emoji="⏳" title="Todavía no hay cruces" />
         ),

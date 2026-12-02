@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   bracketSizeFor,
+  isPreliminary,
+  isPreliminaryRound,
+  matchNumber,
   nextOf,
   placeEntries,
   roundName,
   roundSpecs,
   seedOrder,
+  shortRoundName,
   splitHalves,
   validateSlots,
 } from "./bracket";
@@ -46,6 +50,41 @@ describe("bracket", () => {
     expect(specs.map((s) => s.matchCount)).toEqual([16, 8, 4, 2, 1]);
     const slots = placeEntries(range(32), 32);
     expect(slots.filter((s) => s === null)).toHaveLength(0);
+  });
+
+  it("con 70 stickers la primera ronda es una previa: 6 cruces y 58 pasan directo a 32avos", () => {
+    const specs = roundSpecs(128, 70);
+    expect(specs.map((s) => s.name)).toEqual([
+      "Ronda previa",
+      "Treintaidosavos de final",
+      "Dieciseisavos de final",
+      "Octavos de final",
+      "Cuartos de final",
+      "Semifinal",
+      "Final",
+    ]);
+    const slots = placeEntries(range(70), 128);
+    let real = 0;
+    for (let p = 0; p < 64; p++) if (slots[2 * p] !== null && slots[2 * p + 1] !== null) real++;
+    expect(real).toBe(6);
+    expect(shortRoundName(specs[0].name)).toBe("Previa");
+    // Con pocos BYE sigue siendo una ronda normal.
+    expect(roundSpecs(16, 14)[0].name).toBe("Octavos de final");
+    expect(isPreliminary(16, 14)).toBe(false);
+    expect(isPreliminary(8, 5)).toBe(true);
+  });
+
+  it("numera los cruces de verdad de una ronda con BYE del 1 en adelante", () => {
+    const ms = [
+      { id: 1, position: 0, isBye: true },
+      { id: 2, position: 1, isBye: false },
+      { id: 3, position: 2, isBye: true },
+      { id: 4, position: 3, isBye: false },
+    ];
+    expect(ms.map((m) => matchNumber(m, ms))).toEqual([1, 1, 3, 2]);
+    expect(isPreliminaryRound(ms)).toBe(false);
+    const full = [{ id: 9, position: 4, isBye: false }];
+    expect(matchNumber(full[0], full)).toBe(5);
   });
 
   it("con 27 stickers reparte 5 BYE entre las dos mitades y nunca BYE contra BYE", () => {

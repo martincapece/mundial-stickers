@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { matchNumber } from "@/domain/bracket";
 import type { EntryView, MatchView } from "@/server/queries";
 import { StatusPill, StickerImg, VoterNames } from "./ui";
 
@@ -90,5 +91,44 @@ export function MatchCard({ m, label, adminView = false, href }: { m: MatchView;
     <Link href={href ?? `/cruce/${m.id}`} className="block">
       {body}
     </Link>
+  );
+}
+
+/** Los que pasan directo (BYE), juntos y chiquitos: no son cruces, no hace falta una tarjeta para cada uno. */
+export function ByeList({ matches, nextName }: { matches: MatchView[]; nextName?: string }) {
+  const entries = matches.filter((m) => m.isBye).map((m) => m.a ?? m.b).filter((e): e is EntryView => e !== null);
+  if (entries.length === 0) return null;
+  return (
+    <div className="rounded-[22px] border border-line bg-surface p-3">
+      <div className="mb-2 px-1 text-xs text-muted">
+        {entries.length === 1 ? "Pasa directo" : `Pasan directo (${entries.length})`}
+        {nextName ? ` a ${nextName}` : ""}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {entries.map((e) => (
+          <span key={e.id} className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 py-0.5 pr-3 pl-0.5 text-xs font-medium">
+            <StickerImg src={e.thumb} name={e.name} size={26} cut />
+            {e.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Los cruces de una ronda: primero los de verdad y después, si hay, los que pasan directo. */
+export function RoundMatches({ matches, roundName, nextName }: { matches: MatchView[]; roundName: string; nextName?: string }) {
+  const real = matches.filter((m) => !m.isBye);
+  return (
+    <div className="space-y-3">
+      {real.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {real.map((m) => (
+            <MatchCard key={m.id} m={m} label={matches.length > 1 ? `Cruce ${matchNumber(m, matches)}` : roundName} />
+          ))}
+        </div>
+      )}
+      <ByeList matches={matches} nextName={nextName} />
+    </div>
   );
 }
