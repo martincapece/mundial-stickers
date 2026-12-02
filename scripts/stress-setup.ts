@@ -1,8 +1,8 @@
 /**
  * Prepara la base descartable para la prueba de estrés (ver scripts/stress.ts):
  * la borra entera, aplica las migraciones, crea un admin de prueba y carga los datos de ejemplo
- * (2026 en juego con octavos abiertos). Prende "en vivo", "resultados en tiempo real" y
- * "votos públicos" para probar el caso más pesado.
+ * (2026 en juego con octavos abiertos). Prende "resultados en tiempo real" y "votos públicos"
+ * para probar el caso más pesado.
  *
  * Nunca contra Neon: se niega si la URL no es local.
  */
@@ -28,8 +28,8 @@ async function main() {
   await db.insert(people).values({ username: "admin", displayName: "Admin", role: "admin", passwordHash: await bcrypt.hash(password, 10) });
   console.log(`· ${await loadDemo()}`);
 
-  const [t] = await db.update(tournaments).set({ liveBracket: true, liveResults: true, showVoters: true }).where(eq(tournaments.year, 2026)).returning();
-  console.log(`· Edición ${t.slug} (id ${t.id}) con en vivo, resultados en tiempo real y votos públicos.`);
+  const [t] = await db.update(tournaments).set({ liveResults: true, showVoters: true }).where(eq(tournaments.year, 2026)).returning();
+  console.log(`· Edición ${t.slug} (id ${t.id}) con resultados en tiempo real y votos públicos.`);
   process.exit(0);
 }
 

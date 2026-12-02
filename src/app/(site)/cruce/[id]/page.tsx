@@ -103,7 +103,7 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
           {/* pb: lugar para el botón fijo de "Siguiente cruce" en el celu. */}
           <p className="mt-4 text-center text-sm text-muted max-md:pb-16">
             Votaron {m.votedCount} de {view.voterCount}.{" "}
-            {liveCounts ? "El conteo se actualiza en vivo." : "El resultado se ve al publicar la ronda."}
+            {liveCounts ? "El conteo se ve mientras se vota." : "El resultado se ve al publicar la ronda."}
           </p>
         </>
       ) : (

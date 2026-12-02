@@ -555,7 +555,7 @@ Etapas 0 a 5 implementadas: base y login, stickers, ediciones y bracket, imagen 
 1. **Torneo cargado de antemano.** El admin arma y confirma toda la edición antes de que entren los integrantes. Con el bracket confirmado ("Por arrancar"), cualquiera ve el bracket y los cruces, pero nadie puede votar hasta que el admin lance la primera ronda.
 2. **Visor del bracket para el celular.** El bracket completo se abre en pantalla completa: pellizcar con dos dedos para acercar o alejar, arrastrar para moverse, doble toque para acercar, botones +, − y "ver todo". Funciona en vertical y en horizontal. El botón "Cerrar" está siempre visible arriba a la derecha; también cierran el botón atrás del celular y Esc.
 3. **El bracket se actualiza al publicar.** Cada publicación invalida la caché de lecturas: la próxima vez que alguien abre o recarga, ve la ronda nueva.
-4. **Bracket en vivo (opcional).** El admin lo prende y apaga por edición (apagado por defecto). Prendido, las pantallas abiertas del bracket y del inicio se actualizan solas con un margen de 2,5 s.
+4. ~~**Bracket en vivo (opcional).**~~ **Se sacó el 2/12/2026** (no hacía falta y era lo que más carga generaba; ver docs/ESTRES.md). El admin lo prende y apaga por edición (apagado por defecto). Prendido, las pantallas abiertas del bracket y del inicio se actualizan solas con un margen de 2,5 s.
 
 ### Cuidado con la carga (punto 4)
 

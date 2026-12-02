@@ -15,7 +15,7 @@ import { clampScale, clampView, fitView, stepZoom, zoomAt, type Size, type ZoomV
 export function BracketViewer({ children, width, height, title }: { children: ReactNode; width: number; height: number; title: string }) {
   const [open, setOpen] = useState(false);
   const content = useMemo<Size>(() => ({ width, height }), [width, height]);
-  // Estable: el modo en vivo recarga la página y no debe cerrar ni reiniciar el visor.
+  // Estable: si la página se vuelve a pintar (por ejemplo, al votar), el visor no se cierra ni se reinicia.
   const close = useCallback(() => setOpen(false), []);
 
   return (

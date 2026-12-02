@@ -232,14 +232,6 @@ export async function revertToDraftAction(id: number) {
   });
 }
 
-export async function setLiveBracketAction(id: number, on: boolean) {
-  return runAction(async () => {
-    const admin = await requireAdmin();
-    await tour.setLiveBracket(admin.id, id, on);
-    refresh();
-  }, on ? "Bracket en vivo prendido." : "Bracket en vivo apagado.");
-}
-
 export async function cancelTournamentAction(id: number) {
   return runAction(async () => {
     const admin = await requireAdmin();

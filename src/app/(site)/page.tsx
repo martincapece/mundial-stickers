@@ -5,9 +5,7 @@ import { Confetti, Podium } from "@/components/podium";
 import { ShareImageButton } from "@/components/share-buttons";
 import { EmptyState, Notice, StickerImg } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
-import { LiveRefresher } from "@/components/live-refresher";
 import { cachedFeaturedTournament, cachedHistory, cachedPodium, cachedTournamentView } from "@/server/cached";
-import { isLive, liveVersion } from "@/server/live";
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
@@ -31,9 +29,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const played = t.kind !== "historical_photo";
   const finished = t.status === "finished";
   // Todo en paralelo: vista, podio e historia.
-  const [view, publicView, podium, fullHistory] = await Promise.all([
+  const [view, podium, fullHistory] = await Promise.all([
     played ? cachedTournamentView(t, viewer) : Promise.resolve(null),
-    played ? cachedTournamentView(t, null) : Promise.resolve(null),
     finished ? cachedPodium(t.id) : Promise.resolve(null),
     cachedHistory(),
   ]);
@@ -60,7 +57,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <div className="relative">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted">Edición {t.year}</span>
-            {publicView && <LiveRefresher slug={t.slug} live={isLive(publicView)} version={liveVersion(publicView)} />}
           </div>
           <h1 className={`display mt-1 text-[1.9rem] sm:text-5xl ${finished ? "text-trophy" : ""}`}>{t.name}</h1>
           {!finished && faces.length > 0 && (

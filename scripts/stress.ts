@@ -5,13 +5,13 @@
  *   o quitan el voto, y vuelven a mirar si hay cruces nuevos.
  * - El admin, en otra pestaña, hace lo de la noche: sentencia un cruce por ronda, decide
  *   los empates, publica y lanza la ronda siguiente, hasta que hay campeón.
- * - N pantallas sin usuario miran el bracket en vivo (la tele, los celulares).
+ * - N pantallas sin usuario miran el bracket y el inicio, y recargan cada tanto (la tele, los celulares).
  *
  * Se mide cuánto tarda el servidor en cada voto y en cada página, los errores (5xx,
- * errores de la página, mensajes de error en pantalla) y si las pantallas en vivo se
- * enteran del campeón sin recargar.
+ * errores de la página, mensajes de error en pantalla) y si las pantallas ven al campeón al recargar.
  *
  * Uso (ver docs/ESTRES.md): STRESS_URL=http://localhost:3200 STRESS_ADMIN_PASSWORD=... npx tsx scripts/stress.ts
+ * Con datos reales (una copia de la base): STRESS_USERS=ana,beto,... STRESS_USER_PASSWORD=... STRESS_ADMIN_USER=...
  */
 import { writeFileSync } from "node:fs";
 import { chromium, type BrowserContext, type Locator, type Page } from "playwright-core";
@@ -19,7 +19,12 @@ import { chromium, type BrowserContext, type Locator, type Page } from "playwrig
 const BASE = (process.env.STRESS_URL ?? "http://localhost:3200").replace(/\/$/, "");
 const SLUG = process.env.STRESS_SLUG ?? "2026";
 const ADMIN_PASSWORD = process.env.STRESS_ADMIN_PASSWORD ?? "";
-const FRIENDS = ["titi", "daro", "juli", "nico", "fede", "lucho", "santi", "tomi", "pipe", "rami", "gonza", "mati", "leo"];
+const ADMIN_USER = process.env.STRESS_ADMIN_USER ?? "admin";
+// Por defecto, los integrantes de los datos de ejemplo (contraseña "demo").
+const FRIENDS = process.env.STRESS_USERS?.split(",").map((u) => u.trim()).filter(Boolean) ?? [
+  "titi", "daro", "juli", "nico", "fede", "lucho", "santi", "tomi", "pipe", "rami", "gonza", "mati", "leo",
+];
+const FRIENDS_PASSWORD = process.env.STRESS_USER_PASSWORD ?? "demo";
 const SPECTATORS = Number(process.env.STRESS_SPECTATORS ?? 14);
 const MAX_MINUTES = Number(process.env.STRESS_MINUTES ?? 15);
 const CHROME = process.env.STRESS_CHROME ?? "chrome";
@@ -33,10 +38,8 @@ const stats = {
   lateVotes: 0, // "ya cerró": esperado cuando el admin sentencia o cierra
   voteMs: [] as number[],
   pageMs: [] as number[],
+  screenMs: [] as number[],
   adminMs: [] as number[],
-  livePolls: 0,
-  liveFails: 0,
-  liveRefreshes: 0,
   adminActions: [] as string[],
   errors: [] as string[],
 };
@@ -56,16 +59,7 @@ function fail(who: string, what: string) {
 function watch(page: Page, who: string) {
   page.on("pageerror", (e) => fail(who, `error en la página: ${e.message}`));
   page.on("response", (r) => {
-    const url = r.url();
-    if (url.includes("/api/live/")) {
-      stats.livePolls++;
-      if (r.status() >= 400) stats.liveFails++;
-    }
-    if (r.status() >= 500) fail(who, `HTTP ${r.status()} en ${r.request().method()} ${url.replace(BASE, "")}`);
-  });
-  page.on("request", (r) => {
-    // router.refresh() del modo en vivo: un pedido RSC sin cambiar de página.
-    if (who.startsWith("pantalla") && r.headers()["rsc"] === "1") stats.liveRefreshes++;
+    if (r.status() >= 500) fail(who, `HTTP ${r.status()} en ${r.request().method()} ${r.url().replace(BASE, "")}`);
   });
   page.on("dialog", (d) => d.accept()); // confirmaciones del admin
 }
@@ -186,7 +180,7 @@ async function voter(ctx: BrowserContext, user: string, password: string) {
 async function admin(ctx: BrowserContext, tournamentId: number) {
   const page = await ctx.newPage();
   watch(page, "admin");
-  await login(page, "admin", ADMIN_PASSWORD);
+  await login(page, ADMIN_USER, ADMIN_PASSWORD);
   const sentenced = new Set<string>();
   let launches = 0;
   let launchedAt = Date.now();
@@ -256,10 +250,23 @@ async function admin(ctx: BrowserContext, tournamentId: number) {
 
 /* ───────────────────────────── Pantallas ───────────────────────────── */
 
+/** Una pantalla mirando el bracket (o el inicio) que se recarga cada 15 a 30 s, como haría alguien. */
 async function spectator(ctx: BrowserContext, i: number) {
   const page = await ctx.newPage();
   watch(page, `pantalla ${i}`);
-  await page.goto(i % 3 === 2 ? `${BASE}/` : `${BASE}/mundial/${SLUG}`);
+  const url = i % 3 === 2 ? `${BASE}/` : `${BASE}/mundial/${SLUG}`;
+  await timed(stats.screenMs, () => page.goto(url));
+  (async () => {
+    while (!done) {
+      await jitter(15_000, 30_000);
+      if (done) break;
+      try {
+        await timed(stats.screenMs, () => page.reload());
+      } catch (e) {
+        if (!done) fail(`pantalla ${i}`, (e as Error).message.split("\n")[0]);
+      }
+    }
+  })();
   return page;
 }
 
@@ -270,7 +277,7 @@ async function main() {
   const tournamentId = Number(process.env.STRESS_TOURNAMENT_ID);
   if (!tournamentId) throw new Error("Falta STRESS_TOURNAMENT_ID");
 
-  console.log(`→ ${BASE}: 14 votantes + admin + ${SPECTATORS} pantallas en vivo, hasta ${MAX_MINUTES} min`);
+  console.log(`→ ${BASE}: ${FRIENDS.length + 1} votantes + admin + ${SPECTATORS} pantallas, hasta ${MAX_MINUTES} min`);
   const browser = await chromium.launch({ channel: CHROME, headless: true });
   const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
   const ctxs: BrowserContext[] = [];
@@ -282,12 +289,12 @@ async function main() {
 
   const screens = await Promise.all(Array.from({ length: SPECTATORS }, async (_, i) => spectator(await newCtx(), i)));
   const workers = [
-    ...FRIENDS.map(async (u) => voter(await newCtx(), u, "demo")),
-    (async () => voter(await newCtx(), "admin", ADMIN_PASSWORD))(),
+    ...FRIENDS.map(async (u) => voter(await newCtx(), u, FRIENDS_PASSWORD)),
+    (async () => voter(await newCtx(), ADMIN_USER, ADMIN_PASSWORD))(),
     (async () => admin(await newCtx(), tournamentId))(),
   ];
 
-  // Termina cuando una pantalla en vivo (sin recargar) muestra al campeón.
+  // Termina cuando una pantalla (que recarga cada tanto) muestra al campeón.
   const watcher = (async () => {
     const tv = screens[0];
     const deadline = started + MAX_MINUTES * 60_000;
@@ -299,11 +306,18 @@ async function main() {
   })();
   const champion = await watcher;
   console.log(champion ? `✓ Campeón en pantalla a los ${elapsed()}` : "✗ No se llegó al campeón a tiempo");
-  await sleep(8000); // margen para que el resto de las pantallas se actualice solo
   done = true;
 
+  // Al recargar, todas las pantallas del bracket tienen que mostrar al campeón.
   const tvs = screens.filter((_, i) => i % 3 !== 2);
-  const updated = (await Promise.all(tvs.map(async (p) => (await p.locator("text=¡Tenemos campeón!").count()) > 0))).filter(Boolean).length;
+  const updated = (
+    await Promise.all(
+      tvs.map(async (p) => {
+        await p.reload().catch(() => {});
+        return (await p.locator("text=¡Tenemos campeón!").count()) > 0;
+      }),
+    )
+  ).filter(Boolean).length;
   await Promise.race([Promise.allSettled(workers), sleep(20_000)]);
   await Promise.all(ctxs.map((c) => c.close().catch(() => {})));
   await browser.close();
@@ -317,7 +331,7 @@ async function main() {
     url: BASE,
     duracion: elapsed(),
     campeon: champion,
-    pantallasEnVivoActualizadasSolas: `${updated}/${tvs.length}`,
+    pantallasConElCampeon: `${updated}/${tvs.length}`,
     votos: stats.votes,
     cambiosDeVoto: stats.changes,
     votosQuitados: stats.removes,
@@ -326,7 +340,7 @@ async function main() {
     voto_ms: { p50: pct(stats.voteMs, 50), p95: pct(stats.voteMs, 95), max: Math.max(0, ...stats.voteMs), n: stats.voteMs.length },
     pagina_ms: { p50: pct(stats.pageMs, 50), p95: pct(stats.pageMs, 95), max: Math.max(0, ...stats.pageMs), n: stats.pageMs.length },
     admin_ms: { p50: pct(stats.adminMs, 50), p95: pct(stats.adminMs, 95), max: Math.max(0, ...stats.adminMs), n: stats.adminMs.length },
-    enVivo: { consultas: stats.livePolls, fallidas: stats.liveFails, recargasSolas: stats.liveRefreshes },
+    pantalla_ms: { p50: pct(stats.screenMs, 50), p95: pct(stats.screenMs, 95), max: Math.max(0, ...stats.screenMs), n: stats.screenMs.length },
     accionesAdmin: stats.adminActions,
     errores: stats.errors,
   };

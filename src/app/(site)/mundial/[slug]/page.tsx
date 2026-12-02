@@ -6,13 +6,11 @@ import { BracketViewer } from "@/components/bracket/bracket-viewer";
 import { RoundTabs, ViewSwitch } from "@/components/bracket/bracket-views";
 import { BracketPoster, posterSize } from "@/components/bracket/poster";
 import { RoundMatches } from "@/components/match-card";
-import { LiveRefresher } from "@/components/live-refresher";
 import { Confetti, Podium } from "@/components/podium";
 import { ShareImageButton } from "@/components/share-buttons";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
 import { cachedPodium, cachedTournamentBySlug, cachedTournamentView } from "@/server/cached";
-import { isLive, liveVersion } from "@/server/live";
 import type { RoundView } from "@/server/queries";
 
 export async function generateMetadata({ params }: PageProps<"/mundial/[slug]">): Promise<Metadata> {
@@ -70,12 +68,7 @@ export default async function MundialPage({ params }: PageProps<"/mundial/[slug]
   }
 
   const finished = t.status === "finished";
-  const [view, publicView, podium] = await Promise.all([
-    cachedTournamentView(t, viewer),
-    // Vista pública: de acá sale la huella del modo en vivo (nunca depende de datos ocultos).
-    cachedTournamentView(t, null),
-    finished ? cachedPodium(t.id) : Promise.resolve(null),
-  ]);
+  const [view, podium] = await Promise.all([cachedTournamentView(t, viewer), finished ? cachedPodium(t.id) : Promise.resolve(null)]);
   const size = posterSize(view);
   const rounds = [...view.mainRounds];
   if (view.thirdPlace) rounds.splice(rounds.length - 1, 0, view.thirdPlace);
@@ -124,7 +117,6 @@ export default async function MundialPage({ params }: PageProps<"/mundial/[slug]
         subtitle={t.description}
         actions={
           <>
-            <LiveRefresher slug={t.slug} live={isLive(publicView)} version={liveVersion(publicView)} />
             <ShareImageButton url={`/mundial/${t.slug}/imagen`} filename={`mundial-pdm-${t.slug}.png`} text={`${t.name} 🏆`} />
             {adminLink}
           </>

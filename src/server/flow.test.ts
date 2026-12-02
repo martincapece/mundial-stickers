@@ -464,7 +464,7 @@ describe("sentenciar un cruce", () => {
   });
 });
 
-describe("torneo cargado de antemano y bracket en vivo", () => {
+describe("torneo cargado de antemano", () => {
   let tid = 0;
   const publicView = async () => {
     const [t] = await db.select().from(tournaments).where(eq(tournaments.id, tid));
@@ -497,37 +497,6 @@ describe("torneo cargado de antemano y bracket en vivo", () => {
     const [r1] = await db.select().from(rounds).where(and(eq(rounds.tournamentId, tid), eq(rounds.number, 1)));
     await play.launchRound(adminId, r1.id);
     await play.castVote(voters[3], m.id, m.entryAId!);
-  });
-
-  it("el modo en vivo viene apagado y se prende sólo mientras se juega", async () => {
-    const { isLive } = await import("./live");
-    expect(isLive(await publicView())).toBe(false);
-    await tour.setLiveBracket(adminId, tid, true);
-    expect(isLive(await publicView())).toBe(true);
-    const log = await db.select().from(auditLog).where(eq(auditLog.action, "tournament.live_on"));
-    expect(log.length).toBeGreaterThan(0);
-    await tour.setLiveBracket(adminId, tid, false);
-    expect(isLive(await publicView())).toBe(false);
-  });
-
-  it("la huella cambia con cada voto o publicación, pero no deja adivinar a quién votó cada uno", async () => {
-    const { liveVersion } = await import("./live");
-    const v0 = liveVersion(await publicView());
-    expect(liveVersion(await publicView())).toBe(v0); // sin cambios, misma huella
-    const [m] = await db.select().from(matches).where(and(eq(matches.tournamentId, tid), eq(matches.status, "open")));
-    await play.castVote(voters[4], m.id, m.entryAId!);
-    const v1 = liveVersion(await publicView());
-    expect(v1).not.toBe(v0); // votó alguien más: cambia el "votaron N"
-    // Cambiar el voto al otro sticker no cambia nada visible (resultados ocultos): misma huella.
-    await play.castVote(voters[4], m.id, m.entryBId!);
-    expect(liveVersion(await publicView())).toBe(v1);
-    // Publicar cambia la huella (aparecen ganadores y el cruce siguiente).
-    await play.sentenceMatch(adminId, m.id, m.entryBId!);
-    const [r1] = await db.select().from(rounds).where(and(eq(rounds.tournamentId, tid), eq(rounds.number, 1)));
-    const pending = await db.select().from(matches).where(and(eq(matches.roundId, r1.id), eq(matches.status, "open")));
-    for (const x of pending) await play.sentenceMatch(adminId, x.id, x.entryAId!);
-    await play.publishRound(adminId, r1.id);
-    expect(liveVersion(await publicView())).not.toBe(v1);
   });
 });
 

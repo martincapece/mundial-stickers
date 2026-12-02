@@ -1,7 +1,7 @@
 /**
  * Prueba de carga de sólo lectura contra el sitio publicado (Vercel + Neon de verdad).
- * No entra con ningún usuario ni cambia nada: simula pantallas mirando el bracket en vivo
- * (consultan /api/live cada 2,5 s) y gente navegando el inicio, el bracket y la historia.
+ * No entra con ningún usuario ni cambia nada: simula gente navegando el inicio, el bracket
+ * y la historia, y recargando cada pocos segundos.
  *
  * Uso:
  *   npx tsx scripts/stress-read.ts https://tu-sitio.vercel.app 2026
@@ -17,7 +17,6 @@ const VIEWERS = Number(process.env.STRESS_VIEWERS ?? 30);
 const MINUTES = Number(process.env.STRESS_MINUTES ?? 2);
 let PAGES = ["/", `/mundial/${slug}`, "/historico", `/mundial/${slug}`];
 
-const live: number[] = [];
 const pages: number[] = [];
 const errors: string[] = [];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -36,12 +35,11 @@ async function hit(path: string, bucket: number[]) {
 }
 
 async function viewer(i: number) {
-  await sleep(Math.random() * 2500);
+  await sleep(Math.random() * 3000);
   let n = 0;
   while (Date.now() < end) {
-    await hit(`/api/live/${slug}?b=${Math.floor(Date.now() / 2000)}`, live);
-    if (n++ % 4 === i % 4) await hit(PAGES[(i + n) % PAGES.length], pages);
-    await sleep(2500);
+    await hit(PAGES[(i + n++) % PAGES.length], pages);
+    await sleep(3000 + Math.random() * 3000);
   }
 }
 
@@ -57,7 +55,6 @@ const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(
   }
   await Promise.all(Array.from({ length: VIEWERS }, (_, i) => viewer(i)));
   const report = {
-    consultasEnVivo: { n: live.length, p50: pct(live, 50), p95: pct(live, 95), max: Math.max(0, ...live) },
     paginas: { n: pages.length, p50: pct(pages, 50), p95: pct(pages, 95), max: Math.max(0, ...pages) },
     errores: errors.length,
     ejemplosDeErrores: [...new Set(errors)].slice(0, 10),
