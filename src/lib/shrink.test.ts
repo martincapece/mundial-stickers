@@ -8,6 +8,12 @@ describe("nombre del sticker a partir del archivo", () => {
     expect(nameFromFile("MK3.gif")).toBe("MK3");
   });
 
+  it("una sola palabra queda igual", () => {
+    expect(nameFromFile("PUCHO.webp")).toBe("PUCHO");
+    expect(nameFromFile("LINYERA.png")).toBe("LINYERA");
+    expect(nameFromFile("¿QUÉ?.gif")).toBe("¿QUÉ?");
+  });
+
   it("respeta mayúsculas, guiones y signos", () => {
     expect(nameFromFile("Stefa_LENGUETAZO-VACA.png")).toBe("Stefa LENGUETAZO-VACA");
     expect(nameFromFile("¿PUEDO_CAER_ASI?_II.jpg")).toBe("¿PUEDO CAER ASI? II");
