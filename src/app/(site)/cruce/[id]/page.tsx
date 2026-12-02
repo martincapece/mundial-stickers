@@ -97,9 +97,11 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
             loginHref={viewer ? null : `/entrar?next=/cruce/${m.id}`}
             notVoterReason={viewer && !view.isVoter ? "No estás en el padrón de esta edición, así que no podés votar." : null}
             nextHref={nextHref}
+            bracketHref={`/mundial/${t.slug}`}
             voters={voters}
           />
-          <p className="mt-4 text-center text-sm text-muted">
+          {/* pb: lugar para el botón fijo de "Siguiente cruce" en el celu. */}
+          <p className="mt-4 text-center text-sm text-muted max-md:pb-16">
             Votaron {m.votedCount} de {view.voterCount}.{" "}
             {liveCounts ? "El conteo se actualiza en vivo." : "El resultado se ve al publicar la ronda."}
           </p>
