@@ -167,9 +167,20 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
         </Step>
         <section className="card flex flex-wrap items-center justify-between gap-3 border-accent/40 p-4">
           <div className="text-sm text-muted">
-            Al confirmar se generan todas las rondas y la edición queda visible para todos. Todavía no arranca la votación.
+            {t.kind === "played"
+              ? "Al confirmar, la edición queda visible para todos (así pueden revisarla). Todavía no arranca la votación: hasta que lances la primera ronda podés seguir sumando stickers, intercambiando cruces o volviendo a sortear."
+              : "Al confirmar se generan todas las rondas. Después cargás el resultado de cada cruce."}
           </div>
-          <ActionButton action={confirmBracketAction.bind(null, t.id)} className="btn-primary" confirm="¿Confirmar el bracket? Después ya no se pueden cambiar los cruces." disabled={!bracketReady}>
+          <ActionButton
+            action={confirmBracketAction.bind(null, t.id)}
+            className="btn-primary"
+            confirm={
+              t.kind === "played"
+                ? "¿Confirmar el bracket? Tus amigos ya lo van a poder ver. Hasta que lances la primera ronda podés seguir cambiando stickers y cruces."
+                : "¿Confirmar el bracket?"
+            }
+            disabled={!bracketReady}
+          >
             Confirmar bracket
           </ActionButton>
         </section>
@@ -222,7 +233,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
       )}
       {!historical && t.status === "ready" && (
         <Notice tone="info">
-          El bracket está confirmado y ya es visible. Cuando quieras, lanzá la primera ronda.{" "}
+          El bracket está confirmado y ya lo ven todos. Hasta que lances la primera ronda podés cambiar stickers y cruces en «Cambiar inscriptos o cruces».{" "}
           <ActionButton action={revertToDraftAction.bind(null, t.id)} className="font-bold underline" confirm="¿Volver a borrador? Se borran las rondas generadas.">
             Volver a borrador
           </ActionButton>
