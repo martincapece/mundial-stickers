@@ -43,7 +43,7 @@ export function EntriesPicker({
   live = false,
 }: {
   tournamentId: number;
-  stickers: { id: number; name: string; thumb: string | null }[];
+  stickers: { id: number; name: string; thumb: string | null; editionId: number | null; special: boolean }[];
   selected: number[];
   /** Tamaño del bracket ya armado (null = todavía no se sorteó ni se ubicó a nadie). */
   drawnSize?: number | null;
@@ -52,9 +52,22 @@ export function EntriesPicker({
 }) {
   const [sel, setSel] = useState(new Set(selected));
   const [q, setQ] = useState("");
+  // Sólo se pueden inscribir los libres, los de esta edición y los especiales.
+  const [scope, setScope] = useState<"all" | "mine" | "free" | "special">("all");
   const { pending, msg, run } = useAction();
   const dirty = sel.size !== selected.length || selected.some((id) => !sel.has(id));
-  const list = useMemo(() => stickers.filter((s) => s.name.toLowerCase().includes(q.toLowerCase())), [stickers, q]);
+  const eligible = useMemo(
+    () => stickers.filter((s) => selected.includes(s.id) || s.special || s.editionId === null || s.editionId === tournamentId),
+    [stickers, selected, tournamentId],
+  );
+  const hiddenCount = stickers.length - eligible.length;
+  const inScope = (s: (typeof stickers)[number]) =>
+    scope === "all" || (scope === "mine" ? s.editionId === tournamentId : scope === "free" ? s.editionId === null && !s.special : s.special);
+  const list = useMemo(
+    () => eligible.filter((s) => inScope(s) && s.name.toLowerCase().includes(q.toLowerCase())),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [eligible, q, scope],
+  );
   const n = sel.size;
   const size = n >= MIN_ENTRIES && n <= MAX_ENTRIES ? bracketSizeFor(n) : null;
   const resize = drawnSize !== null && size !== null && size !== drawnSize;
@@ -92,6 +105,30 @@ export function EntriesPicker({
         <button type="button" className="btn-ghost" onClick={() => setSel(new Set())}>
           Ninguno
         </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 text-sm">
+        {(
+          [
+            ["all", "Todos los disponibles"],
+            ["mine", "De esta edición"],
+            ["free", "Sin edición"],
+            ["special", "Especiales"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setScope(k)}
+            className={`rounded-full px-3 py-1.5 font-medium ${scope === k ? "bg-ink text-bg" : "bg-surface-2 text-muted hover:text-ink"}`}
+          >
+            {label}
+          </button>
+        ))}
+        {hiddenCount > 0 && (
+          <span className="text-xs text-faint">
+            {hiddenCount} {hiddenCount === 1 ? "sticker ya jugó" : "stickers ya jugaron"} otra edición y no {hiddenCount === 1 ? "aparece" : "aparecen"}.
+          </span>
+        )}
       </div>
       <div className="grid max-h-[26rem] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-5 lg:grid-cols-7">
         {list.map((s) => {

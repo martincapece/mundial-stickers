@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { listStickerNames, listStickers, type StickerSort } from "@/server/stickers";
+import { editionOptions, listStickerNames, listStickers, type EditionFilter, type StickerSort } from "@/server/stickers";
 import { StickerGrid } from "./sticker-editor";
 import { StickerUploader } from "./uploader";
 
@@ -12,29 +12,46 @@ export default async function StickersPage({ searchParams }: PageProps<"/admin/s
   const q = typeof sp.q === "string" ? sp.q : "";
   const sort = (["recent", "name", "oldest"].includes(String(sp.orden)) ? sp.orden : "recent") as StickerSort;
   const archived = sp.archivados === "1";
-  const [stickers, names] = await Promise.all([listStickers({ q, sort, archived }), archived ? [] : listStickerNames()]);
+  // ?edicion=sin (libres) · especiales · <id de la edición>
+  const ed = typeof sp.edicion === "string" ? sp.edicion : "";
+  const edition: EditionFilter = ed === "sin" ? "none" : ed === "especiales" ? "special" : Number(ed) > 0 ? Number(ed) : "all";
+  const [stickers, names, editions] = await Promise.all([
+    listStickers({ q, sort, archived, edition }),
+    archived ? [] : listStickerNames(),
+    editionOptions(),
+  ]);
 
   const link = (patch: Record<string, string | null>) => {
     const p = new URLSearchParams();
-    const merged = { q: q || null, orden: sort === "recent" ? null : sort, archivados: archived ? "1" : null, ...patch };
+    const merged = { q: q || null, orden: sort === "recent" ? null : sort, archivados: archived ? "1" : null, edicion: ed || null, ...patch };
     for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
     const s = p.toString();
     return `/admin/stickers${s ? `?${s}` : ""}`;
   };
+  const chip = (value: string | null, label: string) => (
+    <Link
+      key={value ?? "todas"}
+      href={link({ edicion: value })}
+      className={`rounded-full px-3 py-1.5 text-sm font-medium ${(ed || null) === value ? "bg-ink text-bg" : "bg-surface-2 text-muted hover:text-ink"}`}
+    >
+      {label}
+    </Link>
+  );
 
   return (
     <div>
       <PageHeader title="Stickers" subtitle={`${stickers.length} ${archived ? "archivados" : "en el catálogo"}`} />
       {!archived && (
         <div className="mb-6">
-          <StickerUploader existing={names} />
+          <StickerUploader existing={names} editions={editions} />
         </div>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <form className="min-w-0 flex-1" action="/admin/stickers">
           <input name="q" defaultValue={q} placeholder="Buscar por nombre…" className="input" />
           {sort !== "recent" && <input type="hidden" name="orden" value={sort} />}
           {archived && <input type="hidden" name="archivados" value="1" />}
+          {ed && <input type="hidden" name="edicion" value={ed} />}
         </form>
         <div className="flex rounded-xl border border-line bg-surface-2 p-1 text-sm font-bold">
           {(
@@ -53,10 +70,19 @@ export default async function StickersPage({ searchParams }: PageProps<"/admin/s
           {archived ? "Ver activos" : "Ver archivados"}
         </Link>
       </div>
+      <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Filtrar por edición">
+        {chip(null, "Todas")}
+        {chip("sin", "Sin edición")}
+        {editions.map((e) => chip(String(e.id), e.name))}
+        {chip("especiales", "Especiales")}
+      </div>
       {stickers.length === 0 ? (
-        <EmptyState emoji="🖼️" title={q ? "No hay resultados" : archived ? "No hay archivados" : "Todavía no hay stickers"} />
+        <EmptyState
+          emoji="🖼️"
+          title={q ? "No hay resultados" : archived ? "No hay archivados" : edition !== "all" ? "No hay stickers en este filtro" : "Todavía no hay stickers"}
+        />
       ) : (
-        <StickerGrid stickers={stickers} />
+        <StickerGrid stickers={stickers} editions={editions} />
       )}
     </div>
   );

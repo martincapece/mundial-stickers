@@ -87,7 +87,12 @@ export async function createStickerAction(formData: FormData) {
     await requireAdmin();
     const f = file(formData, "file");
     if (!f) throw new AppError("REQUIRED", "Elegí una imagen.");
-    const s = await stickerSvc.createSticker({ name: str(formData, "name"), description: optStr(formData, "description"), file: f });
+    const s = await stickerSvc.createSticker({
+      name: str(formData, "name"),
+      description: optStr(formData, "description"),
+      file: f,
+      editionId: int(formData, "editionId"),
+    });
     refresh();
     return { id: s.id, name: s.name, thumb: s.thumb };
   });
@@ -96,7 +101,12 @@ export async function createStickerAction(formData: FormData) {
 export async function updateStickerAction(id: number, formData: FormData) {
   return runAction(async () => {
     await requireAdmin();
-    await stickerSvc.updateSticker(id, { name: str(formData, "name"), description: optStr(formData, "description") });
+    await stickerSvc.updateSticker(id, {
+      name: str(formData, "name"),
+      description: optStr(formData, "description"),
+      editionId: formData.has("editionId") ? int(formData, "editionId") : undefined,
+      special: formData.has("specialField") ? formData.get("special") === "on" : undefined,
+    });
     refresh();
   }, "Guardado.");
 }

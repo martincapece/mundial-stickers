@@ -8,7 +8,9 @@ import { StickerImg } from "@/components/ui";
 import type { StickerRow } from "@/server/stickers";
 import { prepareUpload } from "@/lib/shrink";
 
-export function StickerGrid({ stickers }: { stickers: StickerRow[] }) {
+type EditionOption = { id: number; name: string; year: number };
+
+export function StickerGrid({ stickers, editions }: { stickers: StickerRow[]; editions: EditionOption[] }) {
   const [open, setOpen] = useState<number | null>(null);
   const current = stickers.find((s) => s.id === open) ?? null;
   return (
@@ -20,17 +22,17 @@ export function StickerGrid({ stickers }: { stickers: StickerRow[] }) {
             <div className="mt-1.5 line-clamp-2 text-xs font-bold leading-tight">{s.name}</div>
             <div className="text-[10px] text-faint">
               {s.animated && "Animado · "}
-              {s.editions > 0 ? `${s.editions} ${s.editions === 1 ? "edición" : "ediciones"}` : "Sin ediciones"}
+              {s.special ? "Especial" : (s.editionName ?? "Sin edición")}
             </div>
           </button>
         ))}
       </div>
-      {current && <StickerEditor key={current.id} sticker={current} onClose={() => setOpen(null)} />}
+      {current && <StickerEditor key={current.id} sticker={current} editions={editions} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function StickerEditor({ sticker, onClose }: { sticker: StickerRow; onClose: () => void }) {
+function StickerEditor({ sticker, editions, onClose }: { sticker: StickerRow; editions: EditionOption[]; onClose: () => void }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -72,6 +74,27 @@ function StickerEditor({ sticker, onClose }: { sticker: StickerRow; onClose: () 
             </label>
             <textarea id="s-desc" name="description" defaultValue={sticker.description ?? ""} className="input min-h-20" />
           </div>
+          <div>
+            <label className="label" htmlFor="s-edition">
+              Edición
+            </label>
+            <select id="s-edition" name="editionId" defaultValue={sticker.editionId ?? ""} className="input">
+              <option value="">Sin edición (libre)</option>
+              {editions.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <input type="hidden" name="specialField" value="1" />
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-surface-2 p-3">
+            <input type="checkbox" name="special" defaultChecked={sticker.special} className="mt-1 h-4 w-4 accent-[#f5b301]" />
+            <span>
+              <span className="block text-sm font-bold">Especial</span>
+              <span className="block text-xs text-muted">Puede jugar cualquier edición, aunque ya haya jugado otra.</span>
+            </span>
+          </label>
           <button className="btn-primary w-full" disabled={pending}>
             Guardar
           </button>

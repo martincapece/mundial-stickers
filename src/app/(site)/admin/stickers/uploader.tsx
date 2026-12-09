@@ -28,7 +28,7 @@ export function sameName(name: string) {
  * Carga masiva: elegís (o arrastrás) todos los archivos, se abre una pantalla grande para
  * revisarlos, y subís uno por uno o todos juntos.
  */
-export function StickerUploader({ existing }: { existing: string[] }) {
+export function StickerUploader({ existing, editions }: { existing: string[]; editions: { id: number; name: string }[] }) {
   const [items, setItems] = useState<Item[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,6 +38,24 @@ export function StickerUploader({ existing }: { existing: string[] }) {
   } | null>(null);
   const [uploaded, setUploaded] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);
+  // A qué edición van los que se suben (se recuerda en este navegador).
+  // (El selector sólo aparece en la pantalla de revisión, así que leerlo acá no desentona con el servidor.)
+  const [editionId, setEditionId] = useState(() => {
+    try {
+      const saved = typeof window === "undefined" ? null : localStorage.getItem("stickers:edition");
+      return saved && editions.some((e) => String(e.id) === saved) ? saved : "";
+    } catch {
+      return "";
+    }
+  });
+  const chooseEdition = (value: string) => {
+    setEditionId(value);
+    try {
+      localStorage.setItem("stickers:edition", value);
+    } catch {
+      // nada
+    }
+  };
   const input = useRef<HTMLInputElement>(null);
   const itemsRef = useRef(items);
   useEffect(() => {
@@ -101,6 +119,7 @@ export function StickerUploader({ existing }: { existing: string[] }) {
       const fd = new FormData();
       fd.set("name", item.name);
       fd.set("description", item.description);
+      if (editionId) fd.set("editionId", editionId);
       fd.set("file", file);
       const r = await createStickerAction(fd);
       if (!r.ok) {
@@ -269,6 +288,17 @@ export function StickerUploader({ existing }: { existing: string[] }) {
                   {uploaded.length > 0 && ` · ${uploaded.length} subidos`}
                 </div>
               </div>
+              <label className="flex items-center gap-2 text-sm">
+                <span className="text-muted">Edición</span>
+                <select className="input w-auto py-2" value={editionId} onChange={(e) => chooseEdition(e.target.value)} disabled={busy}>
+                  <option value="">Sin edición</option>
+                  {editions.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button type="button" className="btn-ghost" onClick={() => input.current?.click()} disabled={busy}>
                 <Plus className="h-4 w-4" /> Agregar más
               </button>

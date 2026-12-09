@@ -145,9 +145,18 @@ export async function setEntries(id: number, stickerIds: number[], actorId: numb
     if (toRemove.length) await tx.delete(entries).where(inArray(entries.id, toRemove));
     if (toAdd.length) {
       const rows = await tx
-        .select({ id: stickers.id, name: stickers.name, imageId: stickers.currentImageId })
+        .select({ id: stickers.id, name: stickers.name, imageId: stickers.currentImageId, editionId: stickers.editionId, special: stickers.special })
         .from(stickers)
         .where(inArray(stickers.id, toAdd));
+      // Un sticker juega una sola edición, salvo los especiales.
+      const taken = rows.find((s) => !s.special && s.editionId !== null && s.editionId !== id);
+      if (taken) {
+        const [other] = await tx.select({ name: tournaments.name }).from(tournaments).where(eq(tournaments.id, taken.editionId!));
+        throw new AppError("STICKER_TAKEN", `"${taken.name}" ya es de otra edición (${other?.name ?? "otra"}). Marcalo como especial o cambiale la edición.`);
+      }
+      // Los libres quedan ligados a esta edición.
+      const free = rows.filter((s) => !s.special && s.editionId === null).map((s) => s.id);
+      if (free.length) await tx.update(stickers).set({ editionId: id }).where(inArray(stickers.id, free));
       await tx
         .insert(entries)
         .values(rows.map((s) => ({ tournamentId: id, stickerId: s.id, displayName: s.name, imageId: s.imageId })));
@@ -448,6 +457,8 @@ export async function deleteTournament(actorId: number, id: number) {
     if (t.status !== "draft" && t.kind === "played") {
       throw new AppError("NOT_DELETABLE", "Sólo se pueden borrar borradores. Esta edición se puede cancelar.");
     }
+    // Sus stickers quedan libres.
+    await tx.update(stickers).set({ editionId: null }).where(eq(stickers.editionId, id));
     await tx.delete(tournaments).where(eq(tournaments.id, id));
     await audit(tx, { actorId, action: "tournament.delete", entityType: "tournament", entityId: id, before: { name: t.name, year: t.year } });
   });

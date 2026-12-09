@@ -39,11 +39,19 @@ export const stickers = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     currentImageId: integer("current_image_id"),
+    /**
+     * La edición del Mundial a la que pertenece (un sticker juega una sola edición).
+     * null = libre, todavía sin edición. Es un número suelto (sin FK) porque las ediciones se
+     * declaran más abajo; si se borra la edición, el sticker queda libre (ver deleteTournament).
+     */
+    editionId: integer("edition_id"),
+    /** Especial: puede jugar cualquier edición, aunque ya haya jugado otra. */
+    special: boolean("special").notNull().default(false),
     archivedAt: ts("archived_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("stickers_name_idx").on(t.name)],
+  (t) => [index("stickers_name_idx").on(t.name), index("stickers_edition_idx").on(t.editionId)],
 );
 
 /** Versiones inmutables de la imagen de un sticker. */

@@ -131,7 +131,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
         <Step n={2} title="Stickers inscriptos" done={count >= MIN_ENTRIES}>
           <EntriesPicker
             tournamentId={t.id}
-            stickers={stickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb }))}
+            stickers={stickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb, editionId: s.editionId, special: s.special }))}
             selected={entries.map((e) => e.stickerId)}
             drawnSize={placedCount > 0 ? t.bracketSize : null}
           />
@@ -250,7 +250,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
           <div className="space-y-6 border-t border-line p-4 sm:p-5">
             <EntriesPicker
               tournamentId={t.id}
-              stickers={editStickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb }))}
+              stickers={editStickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb, editionId: s.editionId, special: s.special }))}
               selected={editEntries.map((e) => e.stickerId)}
               drawnSize={t.bracketSize}
               live

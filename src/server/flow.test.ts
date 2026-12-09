@@ -3,7 +3,7 @@
  * armado, BYE, votos, cierre automático, empates, publicación, 3.er puesto,
  * campeón, visibilidad de resultados y cambio de resultado con cascada.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
@@ -58,7 +58,7 @@ beforeAll(async () => {
     voters.push(p.id);
   }
   // 6 stickers → bracket de 8 con 2 BYE.
-  for (let i = 1; i <= 6; i++) await db.insert(stickers).values({ name: `Sticker ${i}` });
+  for (let i = 1; i <= 6; i++) await db.insert(stickers).values({ name: `Sticker ${i}`, special: true });
 });
 
 describe("edición completa", () => {
@@ -607,5 +607,30 @@ describe("empezar de cero con los accesos", () => {
     const s = await peopleSvc.acceptInvite(mine.token, "nueva-clave-1");
     expect(s.uid).toBe(voters[1]);
     await expect(peopleSvc.acceptInvite(mine.token, "otra-clave-2")).rejects.toThrow(/venció|usó/);
+  });
+});
+
+describe("stickers ligados a una edición", () => {
+  it("un sticker juega una sola edición, salvo los especiales; los libres quedan ligados al inscribirlos", async () => {
+    const made = [];
+    for (let i = 1; i <= 5; i++) made.push((await db.insert(stickers).values({ name: `Ligado ${i}` }).returning())[0]);
+    const ids = made.map((s) => s.id);
+    const a = await tour.createTournament(adminId, { name: "Edición A", year: 2041, editionNumber: null, description: null, liveResults: false });
+    await tour.setEntries(a.id, ids.slice(0, 4));
+    const linked = await db.select().from(stickers).where(inArray(stickers.id, ids));
+    expect(linked.filter((s) => s.editionId === a.id).map((s) => s.id).sort()).toEqual(ids.slice(0, 4).sort());
+
+    const b = await tour.createTournament(adminId, { name: "Edición B", year: 2042, editionNumber: null, description: null, liveResults: false });
+    await expect(tour.setEntries(b.id, [ids[0], ids[4]])).rejects.toThrow(/Edición A/);
+    // Marcado como especial, puede jugar las dos.
+    await db.update(stickers).set({ special: true }).where(eq(stickers.id, ids[0]));
+    await tour.setEntries(b.id, [ids[0], ids[4], ids[1]].slice(0, 2));
+    const [s0] = await db.select().from(stickers).where(eq(stickers.id, ids[0]));
+    expect(s0.editionId).toBe(a.id); // el especial no cambia de edición
+
+    // Si se borra la edición (borrador), sus stickers quedan libres.
+    await tour.deleteTournament(adminId, a.id);
+    const after = await db.select().from(stickers).where(inArray(stickers.id, ids.slice(1, 4)));
+    expect(after.every((s) => s.editionId === null)).toBe(true);
   });
 });

@@ -134,7 +134,8 @@ export async function loadDemo(): Promise<string> {
       continue;
     }
     try {
-      const s = await createSticker({ name, file: await stickerFile(name, STICKER_COLORS[i % STICKER_COLORS.length]) });
+      // Especiales: los datos de ejemplo reusan los mismos stickers en varias ediciones.
+      const s = await createSticker({ name, special: true, file: await stickerFile(name, STICKER_COLORS[i % STICKER_COLORS.length]) });
       stickerIds.push(s.id);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);

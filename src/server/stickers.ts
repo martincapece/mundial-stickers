@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { entries, stickerImages, stickers, tournaments } from "@/db/schema";
 import { AppError } from "@/lib/errors";
@@ -12,6 +12,10 @@ export type StickerRow = {
   id: number;
   name: string;
   description: string | null;
+  /** Edición a la que pertenece (null = libre). */
+  editionId: number | null;
+  editionName: string | null;
+  special: boolean;
   archivedAt: Date | null;
   createdAt: Date;
   thumb: string | null;
@@ -20,9 +24,17 @@ export type StickerRow = {
   editions: number;
 };
 
-export async function listStickers(opts: { q?: string; sort?: StickerSort; archived?: boolean } = {}): Promise<StickerRow[]> {
+/** Filtro por edición: todas, las libres ("none"), las especiales o las de una edición. */
+export type EditionFilter = "all" | "none" | "special" | number;
+
+export async function listStickers(
+  opts: { q?: string; sort?: StickerSort; archived?: boolean; edition?: EditionFilter } = {},
+): Promise<StickerRow[]> {
   const where = [opts.archived ? isNotNull(stickers.archivedAt) : isNull(stickers.archivedAt)];
   if (opts.q) where.push(ilike(stickers.name, `%${opts.q.replace(/[%_]/g, "")}%`));
+  if (opts.edition === "none") where.push(isNull(stickers.editionId));
+  else if (opts.edition === "special") where.push(eq(stickers.special, true));
+  else if (typeof opts.edition === "number") where.push(eq(stickers.editionId, opts.edition));
   const order =
     opts.sort === "name" ? asc(stickers.name) : opts.sort === "oldest" ? asc(stickers.createdAt) : desc(stickers.createdAt);
   const rows = await db
@@ -30,6 +42,9 @@ export async function listStickers(opts: { q?: string; sort?: StickerSort; archi
       id: stickers.id,
       name: stickers.name,
       description: stickers.description,
+      editionId: stickers.editionId,
+      editionName: tournaments.name,
+      special: stickers.special,
       archivedAt: stickers.archivedAt,
       createdAt: stickers.createdAt,
       thumb: stickerImages.urlThumb,
@@ -39,6 +54,7 @@ export async function listStickers(opts: { q?: string; sort?: StickerSort; archi
     })
     .from(stickers)
     .leftJoin(stickerImages, eq(stickerImages.id, stickers.currentImageId))
+    .leftJoin(tournaments, eq(tournaments.id, stickers.editionId))
     .where(and(...where))
     .orderBy(order, desc(stickers.id));
   return rows.map((r) => ({ ...r, animated: r.animated ?? false }));
@@ -67,22 +83,52 @@ function cleanName(raw: string) {
   return name;
 }
 
-export async function createSticker(input: { name: string; description?: string | null; file: File }) {
+/** Ediciones para elegir a cuál pertenece un sticker (las más nuevas primero). */
+export async function editionOptions() {
+  return db
+    .select({ id: tournaments.id, name: tournaments.name, year: tournaments.year })
+    .from(tournaments)
+    .where(ne(tournaments.status, "cancelled"))
+    .orderBy(desc(tournaments.year), desc(tournaments.id));
+}
+
+async function checkEdition(editionId: number | null | undefined) {
+  if (editionId === null || editionId === undefined) return null;
+  const [t] = await db.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, editionId)).limit(1);
+  if (!t) throw new AppError("NOT_FOUND", "Esa edición no existe.");
+  return t.id;
+}
+
+export async function createSticker(input: { name: string; description?: string | null; file: File; editionId?: number | null; special?: boolean }) {
   const name = cleanName(input.name);
+  const editionId = await checkEdition(input.editionId);
   const img = await processStickerImage(input.file);
   return db.transaction(async (tx) => {
-    const [s] = await tx.insert(stickers).values({ name, description: input.description || null }).returning();
+    const [s] = await tx
+      .insert(stickers)
+      .values({ name, description: input.description || null, editionId, special: Boolean(input.special) })
+      .returning();
     const [image] = await tx.insert(stickerImages).values({ stickerId: s.id, ...img }).returning();
     await tx.update(stickers).set({ currentImageId: image.id }).where(eq(stickers.id, s.id));
     return { ...s, currentImageId: image.id, thumb: image.urlThumb };
   });
 }
 
-export async function updateSticker(id: number, input: { name: string; description: string | null }) {
+export async function updateSticker(
+  id: number,
+  input: { name: string; description: string | null; editionId?: number | null; special?: boolean },
+) {
   const name = cleanName(input.name);
+  const editionId = input.editionId === undefined ? undefined : await checkEdition(input.editionId);
   await db
     .update(stickers)
-    .set({ name, description: input.description, updatedAt: new Date() })
+    .set({
+      name,
+      description: input.description,
+      updatedAt: new Date(),
+      ...(editionId !== undefined ? { editionId } : {}),
+      ...(input.special !== undefined ? { special: input.special } : {}),
+    })
     .where(eq(stickers.id, id));
   // El nombre también se actualiza en las ediciones que todavía no arrancaron.
   const editable = db
