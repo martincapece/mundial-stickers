@@ -634,3 +634,86 @@ describe("stickers ligados a una edición", () => {
     expect(after.every((s) => s.editionId === null)).toBe(true);
   });
 });
+
+describe("mundial con fase de grupos", () => {
+  it("2 grupos de 4: 3 fechas todos contra todos (con empate), tabla, llave y campeón", async () => {
+    const live = await db.select().from(tournaments).where(eq(tournaments.status, "in_progress"));
+    for (const x of live) await tour.cancelTournament(adminId, x.id, "test");
+    const ids = [];
+    for (let i = 1; i <= 8; i++) ids.push((await db.insert(stickers).values({ name: `Grupo ${i}` }).returning())[0].id);
+
+    // Configuración inválida: se explica.
+    await expect(
+      tour.createTournament(adminId, { name: "Mal", year: 2050, editionNumber: null, description: null, liveResults: false, format: "groups", groupCount: 2, groupSize: 4, groupAdvance: 4 }),
+    ).rejects.toThrow(/pasan entre 1 y 3/);
+
+    const t = await tour.createTournament(adminId, {
+      name: "Con grupos",
+      year: 2050,
+      editionNumber: null,
+      description: null,
+      liveResults: false,
+      format: "groups",
+      groupCount: 2,
+      groupSize: 4,
+      groupAdvance: 2,
+    });
+    expect(t).toMatchObject({ format: "groups", bracketSize: 8 });
+    await expect(tour.setEntries(t.id, [...ids, (await db.insert(stickers).values({ name: "Sobra" }).returning())[0].id])).rejects.toThrow(/sobran 1/);
+    await tour.setEntries(t.id, ids);
+    await tour.setVoters(adminId, t.id, voters);
+    await tour.drawBracket(adminId, t.id, "grupos");
+    await tour.confirmBracket(adminId, t.id);
+
+    const rs = await db.select().from(rounds).where(eq(rounds.tournamentId, t.id));
+    const byNumber = rs.sort((a, b) => a.number - b.number);
+    expect(byNumber.map((r) => `${r.name}:${r.stage}`)).toEqual(["Fecha 1:group", "Fecha 2:group", "Fecha 3:group", "Semifinal:knockout", "Final:knockout"]);
+    const fecha = async (n: number) => db.select().from(matches).where(eq(matches.roundId, byNumber[n - 1].id));
+    expect((await fecha(1)).length).toBe(4); // 2 por grupo
+    // La eliminatoria arranca vacía y no se puede lanzar.
+    await expect(play.launchRound(adminId, byNumber[3].id)).rejects.toThrow(/anterior|dos stickers/);
+
+    // Se juegan las 3 fechas: en la primera, el primer cruce termina 7-7 (empate).
+    for (let n = 1; n <= 3; n++) {
+      await play.launchRound(adminId, byNumber[n - 1].id);
+      for (const [k, m] of (await fecha(n)).entries()) {
+        await voteAll(m.id, (i) => (n === 1 && k === 0 ? (i < 7 ? "a" : "b") : i < 9 ? "a" : "b"));
+      }
+      const closed = await fecha(n);
+      expect(closed.every((m) => m.status === "decided")).toBe(true);
+      if (n === 1) expect(closed[0].winnerEntryId).toBeNull(); // empate
+      await play.publishRound(adminId, byNumber[n - 1].id);
+    }
+
+    const { stage } = await play.loadGroupStage(db as never, t.id);
+    expect(stage.finished).toBe(true);
+    expect(stage.standings.every((g) => g.rows.reduce((s, r) => s + r.played, 0) === 12)).toBe(true);
+    const drawRow = stage.standings.flatMap((g) => g.rows).filter((r) => r.drawn > 0);
+    expect(drawRow).toHaveLength(2);
+    if (stage.ties.length) {
+      for (const tie of stage.ties) await play.setGroupTiebreak(adminId, t.id, tie);
+    }
+    await play.buildKnockout(adminId, t.id);
+    const semis = await fecha(4);
+    expect(semis.every((m) => m.status === "ready" && m.entryAId !== null && m.entryBId !== null)).toBe(true);
+    // Primeros contra segundos del otro grupo.
+    const groupOf = (entryId: number) => stage.standings.find((g) => g.rows.some((r) => r.entryId === entryId))!.group;
+    for (const m of semis) expect(groupOf(m.entryAId!)).not.toBe(groupOf(m.entryBId!));
+    // Con la llave armada, los resultados de los grupos ya no se cambian.
+    const [g1] = await fecha(1);
+    await expect(play.changeResult(adminId, g1.id, g1.entryAId!, "test", false)).rejects.toThrow(/eliminatoria ya está armada/);
+
+    // Eliminatoria hasta el campeón.
+    for (const n of [4, 5]) {
+      await play.launchRound(adminId, byNumber[n - 1].id);
+      for (const m of await fecha(n)) await voteAll(m.id);
+      await play.publishRound(adminId, byNumber[n - 1].id);
+    }
+    const [done] = await db.select().from(tournaments).where(eq(tournaments.id, t.id));
+    expect(done.status).toBe("finished");
+    expect(done.championStickerId).not.toBeNull();
+    // Posiciones finales sólo para los de la eliminatoria (los eliminados en grupos, sin posición).
+    const es = await db.select().from(entries).where(eq(entries.tournamentId, t.id));
+    expect(es.filter((e) => e.finalPosition !== null)).toHaveLength(4);
+  });
+});

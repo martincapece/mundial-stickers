@@ -19,6 +19,7 @@ import { ByeList } from "@/components/match-card";
 import { CopyButton } from "@/components/share-buttons";
 import { Avatar, StatusPill, StickerImg, VoterNames } from "@/components/ui";
 import { matchNumber } from "@/domain/bracket";
+import { groupLetter } from "@/domain/groups";
 import { ROUND_STATUS_LABEL } from "@/domain/lifecycle";
 import type { EntryView, MatchView, RoundView } from "@/server/queries";
 
@@ -46,8 +47,9 @@ function launchMessage(tName: string, round: RoundView, origin: string) {
 
 function resultsMessage(tName: string, slug: string, round: RoundView, origin: string) {
   const lines = round.matches
-    .filter((m) => !m.isBye && m.winnerId !== null)
+    .filter((m) => !m.isBye && (m.winnerId !== null || m.groupIndex !== null))
     .map((m) => {
+      if (m.winnerId === null) return `🤝 ${m.a?.name} ${m.votesA ?? 0}-${m.votesB ?? 0} ${m.b?.name}`;
       const w = m.winnerId === m.a?.id ? m.a : m.b;
       const l = m.winnerId === m.a?.id ? m.b : m.a;
       const wv = m.winnerId === m.a?.id ? m.votesA : m.votesB;
@@ -106,7 +108,7 @@ function MatchAdminRow({
   return (
     <div className={`rounded-xl bg-surface-2 p-3 ${m.status === "pending_decision" ? "ring-1 ring-danger/50" : ""}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-faint">Cruce {num}</span>
+        <span className="text-[11px] font-bold text-faint">{m.groupIndex !== null ? `Grupo ${groupLetter(m.groupIndex)}` : `Cruce ${num}`}</span>
         <div className="flex items-center gap-2">
           {m.closedBy === "auto" && <span className="text-[10px] font-bold text-accent">Votaron todos</span>}
           <StatusPill status={m.status} isBye={m.isBye} adminView />
@@ -164,6 +166,20 @@ function MatchAdminRow({
                     </button>
                   ))}
                 </div>
+                {m.groupIndex !== null && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    className="btn mt-2 min-h-10 w-full border border-line bg-surface-3 px-2 py-2 text-xs"
+                    onClick={() => {
+                      if (confirm("¿Sentenciar el cruce como empate? Un punto para cada uno.")) {
+                        run(() => sentenceMatchAction(m.id, null), () => setSentencing(false));
+                      }
+                    }}
+                  >
+                    Empate (1 punto c/u)
+                  </button>
+                )}
                 <button type="button" className="mt-1.5 w-full text-xs text-muted hover:text-ink" onClick={() => setSentencing(false)}>
                   Cancelar
                 </button>
@@ -184,7 +200,9 @@ function MatchAdminRow({
                 : m.votedCount < voters.length
                   ? "Faltaron votos. Elegí al ganador (te marco al que iba ganando):"
                   : "Elegí al ganador (te marco al que iba ganando):"
-              : "Decidido. Podés cambiarlo hasta publicar:"}
+              : m.groupIndex !== null && m.winnerId === null
+                ? "Empate (1 punto c/u). Podés cambiarlo hasta publicar:"
+                : "Decidido. Podés cambiarlo hasta publicar:"}
           </div>
           <div className="grid grid-cols-2 gap-2">
             {[m.a, m.b].map((e) => {
@@ -206,6 +224,18 @@ function MatchAdminRow({
               );
             })}
           </div>
+          {m.groupIndex !== null && (
+            <button
+              type="button"
+              disabled={pending || (m.status === "decided" && m.winnerId === null)}
+              onClick={() => run(() => decideMatchAction(m.id, null))}
+              className={`btn mt-2 min-h-10 w-full px-2 py-2 text-xs ${
+                m.status === "decided" && m.winnerId === null ? "bg-accent text-on-accent" : "border border-line bg-surface-3"
+              }`}
+            >
+              {m.status === "decided" && m.winnerId === null ? "🤝 Empate" : "Empate (1 punto c/u)"}
+            </button>
+          )}
         </div>
       )}
 

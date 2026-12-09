@@ -89,6 +89,8 @@ type Col = {
   final: boolean;
   /** Sólo en la primera columna, si hubo previa: el cruce de la previa que alimenta cada lugar (null = pasó directo). */
   feeders?: (Pair | null)[];
+  /** Los lugares vacíos se van a llenar (fase de grupos sin terminar): "A definir", no "Pasa directo". */
+  pending?: boolean;
   feedersLabel?: string;
 };
 
@@ -107,7 +109,7 @@ function slot(m: MatchView, side: "a" | "b"): Slot {
 
 /** Arma las columnas de cada mitad (de afuera hacia el centro). */
 function sides(view: TournamentView) {
-  const all = view.mainRounds;
+  const all = view.knockoutRounds;
   // Ronda previa: el póster arranca en la siguiente y la previa va aparte, por afuera.
   const pre = all.length > 2 && isPreliminaryRound(all[0].matches) ? all[0] : null;
   const rounds = pre ? all.slice(1) : all;
@@ -128,6 +130,7 @@ function sides(view: TournamentView) {
     left.push({ label, pairs: toPairs(h.left), final: false });
     right.push({ label, pairs: toPairs(h.right), final: false });
   });
+  if (view.tournament.format === "groups" && left[0] && right[0]) left[0].pending = right[0].pending = true;
   if (pre && left[0] && right[0]) {
     // El cruce k de cada mitad de la previa alimenta el lugar k de la primera columna.
     const h = splitHalves(pre.matches);
@@ -313,7 +316,7 @@ function Column({
   const align = j === 0 ? (mirror ? "flex-start" : "flex-end") : "center";
   const one = (s: Slot) =>
     j === 0 ? (
-      <Leaf s={s} h={slotH} size={imgs[0]} waiting={!!col.feeders} mirror={mirror} img={img} p={p} />
+      <Leaf s={s} h={slotH} size={imgs[0]} waiting={!!col.feeders || !!col.pending} mirror={mirror} img={img} p={p} />
     ) : (
       <Node s={s} h={slotH} size={imgs[j]} mirror={mirror} img={img} p={p} />
     );
@@ -502,7 +505,7 @@ export function BracketPoster({
   const t = view.tournament;
   const geo = geometry(view);
   const { left, right } = sides(view);
-  const final = view.mainRounds[view.mainRounds.length - 1]?.matches[0];
+  const final = view.knockoutRounds[view.knockoutRounds.length - 1]?.matches[0];
   const third = view.thirdPlace?.matches[0];
   const champion = t.status === "finished" && final?.winnerId ? (final.winnerId === final.a?.id ? final.a : final.b) : null;
   const championSrc = champion ? (championImg ?? img(champion)) : null;

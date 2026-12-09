@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Notice, StickerImg, VoterList } from "@/components/ui";
 import { matchNumber } from "@/domain/bracket";
+import { groupLetter } from "@/domain/groups";
 import { getViewer } from "@/lib/auth";
 import { cachedMatchTournamentId, cachedTournamentById, cachedTournamentView } from "@/server/cached";
 import type { EntryView, MatchView } from "@/server/queries";
@@ -62,7 +63,12 @@ export default async function MatchPage({ params }: PageProps<"/cruce/[id]">) {
   const nextHref = pendingOthers[0] ? `/cruce/${pendingOthers[0].id}` : null;
 
   const canVote = m.status === "open" && !!viewer && view.isVoter && !!m.a && !!m.b;
-  const where = round.matches.length > 1 ? `${round.name}, cruce ${matchNumber(m, round.matches)}` : round.name;
+  const where =
+    m.groupIndex !== null
+      ? `${round.name}, Grupo ${groupLetter(m.groupIndex)}`
+      : round.matches.length > 1
+        ? `${round.name}, cruce ${matchNumber(m, round.matches)}`
+        : round.name;
   const liveCounts = m.status === "open" && m.votesA !== null && m.votesB !== null ? { a: m.votesA, b: m.votesB } : null;
   const voters = m.votersA && m.votersB ? { a: m.votersA, b: m.votersB } : null;
 

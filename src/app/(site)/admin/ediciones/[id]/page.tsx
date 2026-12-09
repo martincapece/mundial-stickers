@@ -21,6 +21,7 @@ import { listStickers } from "@/server/stickers";
 import { HistoricalForm } from "../historical-form";
 import { TournamentForm } from "../tournament-form";
 import { HistoricalRoundCard, PreviewLink, RoundCard, SkipThirdPlace, ThirdPlacePrompt } from "./control";
+import { GroupsAdmin } from "./groups-admin";
 import { BracketEditor, EntriesPicker, VotersPicker } from "./setup";
 
 export const metadata: Metadata = { title: "Edición" };
@@ -96,7 +97,9 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
 
   const settings = (
     <TournamentForm
-      values={{ id: t.id, name: t.name, year: t.year, editionNumber: t.editionNumber, description: t.description, liveResults: t.liveResults, showVoters: t.showVoters, voterLabel: t.voterLabel }}
+      values={{ id: t.id, name: t.name, year: t.year, editionNumber: t.editionNumber, description: t.description, liveResults: t.liveResults, showVoters: t.showVoters, voterLabel: t.voterLabel,
+        format: t.format, groupCount: t.groupCount, groupSize: t.groupSize, groupAdvance: t.groupAdvance,
+        formatLocked: t.status !== "draft" || t.kind !== "played" }}
     />
   );
 
@@ -116,11 +119,15 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
   if (t.status === "draft") {
     const [stickers, entries] = await Promise.all([listStickers({ sort: "name" }), getTournamentEntries(t.id)]);
     const count = entries.length;
-    const size = count >= MIN_ENTRIES ? bracketSizeFor(count) : null;
+    const groups = t.format === "groups";
+    // En grupos, los lugares son fijos (grupos × tamaño) y tienen que estar todos ocupados.
+    const size = groups ? t.bracketSize : count >= MIN_ENTRIES ? bracketSizeFor(count) : null;
     const slots: (number | null)[] = size ? Array.from({ length: size }, () => null) : [];
     for (const e of entries) if (size && e.slot !== null && e.slot < size) slots[e.slot] = e.id;
     const placedCount = slots.filter((s) => s !== null).length;
-    const bracketReady = size !== null && placedCount === count && t.bracketSize === size;
+    const bracketReady = groups
+      ? size !== null && count === size && placedCount === count
+      : size !== null && placedCount === count && t.bracketSize === size;
 
     return (
       <div className="space-y-5">
@@ -128,12 +135,13 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
         <Step n={1} title="Datos" done>
           {settings}
         </Step>
-        <Step n={2} title="Stickers inscriptos" done={count >= MIN_ENTRIES}>
+        <Step n={2} title="Stickers inscriptos" done={groups ? count === size : count >= MIN_ENTRIES}>
           <EntriesPicker
             tournamentId={t.id}
             stickers={stickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb, editionId: s.editionId, special: s.special }))}
             selected={entries.map((e) => e.stickerId)}
             drawnSize={placedCount > 0 ? t.bracketSize : null}
+            groupsNeed={groups ? size : null}
           />
           {stickers.length === 0 && (
             <p className="mt-3 text-sm text-muted">
@@ -150,7 +158,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
             {voters}
           </Step>
         )}
-        <Step n={t.kind === "played" ? 4 : 3} title="Bracket" done={bracketReady}>
+        <Step n={t.kind === "played" ? 4 : 3} title={groups ? "Grupos" : "Bracket"} done={bracketReady}>
           {size ? (
             <BracketEditor
               tournamentId={t.id}
@@ -159,6 +167,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
               entries={entries.map((e) => ({ id: e.id, name: e.name, thumb: e.thumb }))}
               drawMethod={t.drawMethod}
               seed={t.drawSeed}
+              groupSize={groups ? (t.groupSize ?? undefined) : undefined}
             />
           ) : (
             <p className="text-sm text-muted">Inscribí al menos {MIN_ENTRIES} stickers y guardá.</p>
@@ -253,6 +262,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
               stickers={editStickers.map((s) => ({ id: s.id, name: s.name, thumb: s.thumb, editionId: s.editionId, special: s.special }))}
               selected={editEntries.map((e) => e.stickerId)}
               drawnSize={t.bracketSize}
+              groupsNeed={t.format === "groups" ? t.bracketSize : null}
               live
             />
             <BracketEditor
@@ -266,6 +276,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
               entries={editEntries.map((e) => ({ id: e.id, name: e.name, thumb: e.thumb }))}
               drawMethod={t.drawMethod}
               seed={t.drawSeed}
+              groupSize={t.format === "groups" ? (t.groupSize ?? undefined) : undefined}
               live
             />
           </div>
@@ -279,6 +290,15 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
         [...main.slice(0, -1), ...(view.thirdPlace ? [view.thirdPlace] : []), ...main.slice(-1)].map((r) => <HistoricalRoundCard key={r.id} round={r} />)}
       {historical && showThirdPrompt && <ThirdPlacePrompt tournamentId={t.id} semisPublished={Boolean(semisPublished)} />}
 
+      {view.groups && (
+        <GroupsAdmin
+          tournamentId={t.id}
+          groups={view.groups}
+          entries={view.entries}
+          built={Boolean(view.knockoutRounds[0]?.matches.some((m) => m.a || m.b))}
+          knockoutStarted={Boolean(view.knockoutRounds[0]?.matches.some((m) => m.status !== "waiting" && m.status !== "ready"))}
+        />
+      )}
       {!historical && main.map((r) => (
         <div key={r.id} className="space-y-3">
           {r === final && view.thirdPlace && (

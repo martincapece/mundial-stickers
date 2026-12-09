@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { matchNumber } from "@/domain/bracket";
+import { groupLetter } from "@/domain/groups";
 import type { EntryView, MatchView } from "@/server/queries";
 import { StatusPill, StickerImg, VoterNames } from "./ui";
 
@@ -124,7 +125,11 @@ export function RoundMatches({ matches, roundName, nextName }: { matches: MatchV
       {real.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {real.map((m) => (
-            <MatchCard key={m.id} m={m} label={matches.length > 1 ? `Cruce ${matchNumber(m, matches)}` : roundName} />
+            <MatchCard
+              key={m.id}
+              m={m}
+              label={m.groupIndex !== null ? `Grupo ${groupLetter(m.groupIndex)}` : matches.length > 1 ? `Cruce ${matchNumber(m, matches)}` : roundName}
+            />
           ))}
         </div>
       )}

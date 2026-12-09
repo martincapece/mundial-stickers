@@ -148,6 +148,14 @@ function tournamentInput(formData: FormData): tour.TournamentInput {
     liveResults: formData.get("liveResults") === "on",
     showVoters: formData.get("showVoters") === "on",
     voterLabel: formData.get("voterLabel") === "username" ? "username" : "name",
+    ...(formData.has("format")
+      ? {
+          format: formData.get("format") === "groups" ? ("groups" as const) : ("knockout" as const),
+          groupCount: int(formData, "groupCount"),
+          groupSize: int(formData, "groupSize"),
+          groupAdvance: int(formData, "groupAdvance"),
+        }
+      : {}),
     historical: formData.get("historical") === "on",
   };
 }
@@ -322,7 +330,8 @@ export async function closeRoundAction(roundId: number) {
   }, "Votación cerrada.");
 }
 
-export async function sentenceMatchAction(matchId: number, winnerEntryId: number) {
+/** winnerEntryId null = empate (sólo en la fase de grupos). */
+export async function sentenceMatchAction(matchId: number, winnerEntryId: number | null) {
   return runAction(async () => {
     const admin = await requireAdmin();
     await play.sentenceMatch(admin.id, matchId, winnerEntryId);
@@ -330,7 +339,7 @@ export async function sentenceMatchAction(matchId: number, winnerEntryId: number
   }, "Cruce sentenciado.");
 }
 
-export async function decideMatchAction(matchId: number, winnerEntryId: number) {
+export async function decideMatchAction(matchId: number, winnerEntryId: number | null) {
   return runAction(async () => {
     const admin = await requireAdmin();
     await play.decideMatch(admin.id, matchId, winnerEntryId);
@@ -367,6 +376,22 @@ export async function changeResultAction(matchId: number, newWinner: number, rea
     await play.changeResult(admin.id, matchId, newWinner, reason, confirmCascade);
     refresh();
   }, "Resultado cambiado.");
+}
+
+export async function buildKnockoutAction(tournamentId: number) {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+    await play.buildKnockout(admin.id, tournamentId);
+    refresh();
+  }, "¡Eliminatoria armada!");
+}
+
+export async function setGroupTiebreakAction(tournamentId: number, orderedEntryIds: number[]) {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+    await play.setGroupTiebreak(admin.id, tournamentId, orderedEntryIds);
+    refresh();
+  });
 }
 
 /* ───────────── Datos de prueba (nunca en producción) ───────────── */

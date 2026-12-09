@@ -87,6 +87,13 @@ export const tournaments = pgTable("tournaments", {
   kind: text("kind", { enum: ["played", "historical_photo", "historical_detailed"] }).notNull().default("played"),
   /** Foto del bracket (ediciones históricas). */
   posterUrl: text("poster_url"),
+  /** knockout = eliminatoria directa · groups = fase de grupos y después eliminatoria. */
+  format: text("format", { enum: ["knockout", "groups"] }).notNull().default("knockout"),
+  /** Fase de grupos: cuántos grupos, de cuántos stickers y cuántos pasan directo de cada uno. */
+  groupCount: integer("group_count"),
+  groupSize: integer("group_size"),
+  groupAdvance: integer("group_advance"),
+  /** Lugares del armado: en eliminatoria, el tamaño del bracket; en grupos, grupos × tamaño. */
   bracketSize: integer("bracket_size"),
   drawMethod: text("draw_method", { enum: ["random", "manual", "random_edited"] }),
   drawSeed: text("draw_seed"),
@@ -139,8 +146,10 @@ export const entries = pgTable(
     /** La versión de imagen con la que compitió. */
     imageId: integer("image_id").references(() => stickerImages.id),
     displayName: text("display_name").notNull(),
-    /** Posición en el bracket (0..bracketSize-1). */
+    /** Posición en el bracket (0..bracketSize-1). En grupos: grupo = slot / tamaño del grupo. */
     slot: integer("slot"),
+    /** Fase de grupos: orden que eligió el admin para un empate que los criterios no resuelven (menor = mejor). */
+    groupTiebreak: integer("group_tiebreak"),
     finalPosition: integer("final_position"),
   },
   (t) => [
@@ -159,6 +168,8 @@ export const rounds = pgTable(
     /** 1 = primera ronda. El 3.er puesto usa el mismo número que la final. */
     number: integer("number").notNull(),
     name: text("name").notNull(),
+    /** group = una fecha de la fase de grupos · knockout = una ronda de la eliminatoria. */
+    stage: text("stage", { enum: ["knockout", "group"] }).notNull().default("knockout"),
     isThirdPlace: boolean("is_third_place").notNull().default(false),
     openedAt: ts("opened_at"),
     closedAt: ts("closed_at"),
@@ -181,6 +192,8 @@ export const matches = pgTable(
       .notNull()
       .references(() => rounds.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
+    /** Fase de grupos: a qué grupo pertenece (0 = A). */
+    groupIndex: integer("group_index"),
     entryAId: integer("entry_a_id").references(() => entries.id),
     entryBId: integer("entry_b_id").references(() => entries.id),
     nextMatchId: integer("next_match_id"),

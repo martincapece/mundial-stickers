@@ -13,6 +13,7 @@ import {
   validateSlots,
 } from "@/domain/bracket";
 import { newSeed, shuffle } from "@/domain/draw";
+import { groupPlan, roundRobin } from "@/domain/groups";
 import { AppError } from "@/lib/errors";
 import { audit } from "./audit";
 import { processPoster } from "./images";
@@ -55,7 +56,30 @@ export type TournamentInput = {
   voterLabel?: "name" | "username";
   /** Edición anterior cargada cruce por cruce (sin votación). */
   historical?: boolean;
+  /** Eliminatoria directa o fase de grupos (sólo se elige antes de confirmar). */
+  format?: "knockout" | "groups";
+  groupCount?: number | null;
+  groupSize?: number | null;
+  groupAdvance?: number | null;
 };
+
+/** Configuración de grupos validada (o null si es eliminatoria directa). */
+function groupsOf(input: TournamentInput) {
+  if (input.format !== "groups" || input.historical) return null;
+  const c = { groupCount: input.groupCount ?? NaN, groupSize: input.groupSize ?? NaN, advance: input.groupAdvance ?? NaN };
+  const r = groupPlan(c);
+  if (!r.ok) throw new AppError("INVALID_GROUPS", r.reason);
+  return c;
+}
+
+/**
+ * Lugares del armado: en eliminatoria, el bracket que entra en la cantidad de inscriptos;
+ * en grupos, grupos × tamaño (fijo, no depende de cuántos haya inscriptos).
+ */
+function slotCountFor(t: Pick<Tournament, "format" | "groupCount" | "groupSize">, count: number) {
+  if (t.format === "groups") return (t.groupCount ?? 0) * (t.groupSize ?? 0) || null;
+  return count >= MIN_ENTRIES ? bracketSizeFor(count) : null;
+}
 
 function checkInput(input: TournamentInput) {
   if (!input.name.trim()) throw new AppError("REQUIRED", "Poné un nombre.");
@@ -64,6 +88,7 @@ function checkInput(input: TournamentInput) {
 
 export async function createTournament(actorId: number, input: TournamentInput) {
   checkInput(input);
+  const groups = groupsOf(input);
   return db.transaction(async (tx) => {
     const slug = await uniqueSlug(tx, input.year);
     const [t] = await tx
@@ -78,6 +103,11 @@ export async function createTournament(actorId: number, input: TournamentInput) 
         showVoters: input.historical ? false : Boolean(input.showVoters),
         voterLabel: input.voterLabel ?? "name",
         kind: input.historical ? "historical_detailed" : "played",
+        format: groups ? "groups" : "knockout",
+        groupCount: groups?.groupCount ?? null,
+        groupSize: groups?.groupSize ?? null,
+        groupAdvance: groups?.advance ?? null,
+        bracketSize: groups ? groups.groupCount * groups.groupSize : null,
       })
       .returning();
     // Padrón por defecto: todas las personas activas que pueden loguearse (no aplica a las históricas).
@@ -98,9 +128,25 @@ export async function updateTournament(actorId: number, id: number, input: Tourn
   await db.transaction(async (tx) => {
     const t = await loadTournament(tx, id, true);
     const slug = t.year !== input.year ? await uniqueSlug(tx, input.year, id) : t.slug;
+    // Formato y grupos: sólo en borrador. Si cambian, el armado vuelve a empezar.
+    let formatPatch = {};
+    if (input.format !== undefined && t.kind === "played") {
+      const groups = groupsOf(input);
+      const changed =
+        (groups ? "groups" : "knockout") !== t.format ||
+        (groups && (groups.groupCount !== t.groupCount || groups.groupSize !== t.groupSize || groups.advance !== t.groupAdvance));
+      if (changed) {
+        if (t.status !== "draft") throw new AppError("NOT_DRAFT", "El formato se cambia antes de confirmar. Volvé la edición a borrador.");
+        const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(entries).where(eq(entries.tournamentId, id));
+        const next = { format: groups ? ("groups" as const) : ("knockout" as const), groupCount: groups?.groupCount ?? null, groupSize: groups?.groupSize ?? null };
+        await tx.update(entries).set({ slot: null, groupTiebreak: null }).where(eq(entries.tournamentId, id));
+        formatPatch = { ...next, groupAdvance: groups?.advance ?? null, bracketSize: slotCountFor(next, n), drawMethod: null, drawSeed: null };
+      }
+    }
     await tx
       .update(tournaments)
       .set({
+        ...formatPatch,
         name: input.name.trim(),
         year: input.year,
         slug,
@@ -162,7 +208,10 @@ export async function setEntries(id: number, stickerIds: number[], actorId: numb
         .values(rows.map((s) => ({ tournamentId: id, stickerId: s.id, displayName: s.name, imageId: s.imageId })));
     }
     const count = unique.length;
-    const size = count >= MIN_ENTRIES ? bracketSizeFor(count) : null;
+    const size = slotCountFor(t, count);
+    if (t.format === "groups" && size !== null && count > size) {
+      throw new AppError("TOO_MANY", `La fase de grupos es para ${size} stickers (${t.groupCount} grupos de ${t.groupSize}): sobran ${count - size}.`);
+    }
 
     if (hadDraw && size !== null && size === t.bracketSize) {
       // Se mantiene el sorteo: los que siguen quedan en su lugar; los nuevos, a un lugar libre.
@@ -264,12 +313,14 @@ export async function drawBracket(actorId: number, id: number, seed = newSeed())
 async function drawInTx(tx: Tx, actorId: number | null, t: Tournament, seed: string) {
   const { list } = await readSlots(tx, t);
   if (list.length < MIN_ENTRIES) throw new AppError("SIZE_OUT_OF_RANGE", `Inscribí al menos ${MIN_ENTRIES} stickers.`);
-  const size = bracketSizeFor(list.length);
+  const size = slotCountFor(t, list.length)!;
   const order = shuffle(
     list.map((e) => e.id),
     seed,
   );
-  await writeSlots(tx, t.id, placeEntries(order, size));
+  // En grupos, se reparten en orden: los primeros N al grupo A, los siguientes al B...
+  const slots = t.format === "groups" ? Array.from({ length: size }, (_, i) => order[i] ?? null) : placeEntries(order, size);
+  await writeSlots(tx, t.id, slots);
   await tx.update(tournaments).set({ bracketSize: size, drawMethod: "random", drawSeed: seed }).where(eq(tournaments.id, t.id));
   await audit(tx, { actorId, action: "tournament.draw", entityType: "tournament", entityId: t.id, tournamentId: t.id, after: { seed } });
 }
@@ -334,6 +385,7 @@ export async function confirmBracket(actorId: number, id: number) {
 }
 
 async function confirmInTx(tx: Tx, actorId: number | null, t: Tournament) {
+  if (t.format === "groups") return confirmGroupsInTx(tx, actorId, t);
   const id = t.id;
   const { list, slots } = await readSlots(tx, t);
   if (list.length < MIN_ENTRIES) throw new AppError("SIZE_OUT_OF_RANGE", `Inscribí al menos ${MIN_ENTRIES} stickers.`);
@@ -354,40 +406,11 @@ async function confirmInTx(tx: Tx, actorId: number | null, t: Tournament) {
     .where(eq(tournamentVoters.tournamentId, id));
   if (voters === 0 && t.kind === "played") throw new AppError("NO_VOTERS", "El padrón está vacío: agregá a quienes votan.");
 
-  const specs = roundSpecs(size, list.length);
-  const total = specs.length;
-  const roundIds = new Map<number, number>();
-  for (const spec of specs) {
-    const [r] = await tx.insert(rounds).values({ tournamentId: id, number: spec.number, name: spec.name }).returning();
-    roundIds.set(spec.number, r.id);
-  }
-  // De la final hacia atrás, para conocer el id del cruce siguiente.
-  const matchIds = new Map<string, number>();
-  const key = (r: number, p: number) => `${r}:${p}`;
-  for (let r = total; r >= 1; r--) {
-    const spec = specs[r - 1];
-    const values = Array.from({ length: spec.matchCount }, (_, p) => {
-      const next = nextOf(r, p, total);
-      const a = r === 1 ? slots[2 * p] : null;
-      const b = r === 1 ? slots[2 * p + 1] : null;
-      return {
-        tournamentId: id,
-        roundId: roundIds.get(r)!,
-        position: p,
-        entryAId: a,
-        entryBId: b,
-        nextMatchId: next ? matchIds.get(key(next.round, next.position))! : null,
-        nextSlot: next?.slot ?? null,
-        status: (r === 1 && a !== null && b !== null ? "ready" : "waiting") as "ready" | "waiting",
-      };
-    });
-    const inserted = await tx.insert(matches).values(values).returning({ id: matches.id, position: matches.position });
-    for (const m of inserted) matchIds.set(key(r, m.position), m.id);
-  }
+  const firstRoundId = await createKnockout(tx, id, roundSpecs(size, list.length), 0, slots);
 
   // BYE: pasa directo y avanza.
   const now = new Date();
-  const firstRound = await tx.select().from(matches).where(eq(matches.roundId, roundIds.get(1)!));
+  const firstRound = await tx.select().from(matches).where(eq(matches.roundId, firstRoundId));
   for (const m of firstRound) {
     if (m.entryAId !== null && m.entryBId !== null) continue;
     const winner = (m.entryAId ?? m.entryBId)!;
@@ -406,6 +429,102 @@ async function confirmInTx(tx: Tx, actorId: number | null, t: Tournament) {
     entityId: id,
     tournamentId: id,
     after: { size, entries: list.length, drawMethod: t.drawMethod, seed: t.drawSeed },
+  });
+}
+
+/**
+ * Crea las rondas y cruces de una eliminatoria, enlazados (cada ganador sabe a qué cruce va).
+ * `offset`: rondas que ya hay antes (las fechas de la fase de grupos). Con `slots`, la primera
+ * ronda ya tiene a sus stickers; sin ellos, queda vacía hasta que se arme la llave.
+ * Devuelve el id de la primera ronda.
+ */
+async function createKnockout(tx: Tx, id: number, specs: ReturnType<typeof roundSpecs>, offset: number, slots: (number | null)[] | null) {
+  const total = specs.length;
+  const roundIds = new Map<number, number>();
+  for (const spec of specs) {
+    const [r] = await tx.insert(rounds).values({ tournamentId: id, number: offset + spec.number, name: spec.name }).returning();
+    roundIds.set(spec.number, r.id);
+  }
+  // De la final hacia atrás, para conocer el id del cruce siguiente.
+  const matchIds = new Map<string, number>();
+  const key = (r: number, p: number) => `${r}:${p}`;
+  for (let r = total; r >= 1; r--) {
+    const spec = specs[r - 1];
+    const values = Array.from({ length: spec.matchCount }, (_, p) => {
+      const next = nextOf(r, p, total);
+      const a = r === 1 && slots ? slots[2 * p] : null;
+      const b = r === 1 && slots ? slots[2 * p + 1] : null;
+      return {
+        tournamentId: id,
+        roundId: roundIds.get(r)!,
+        position: p,
+        entryAId: a,
+        entryBId: b,
+        nextMatchId: next ? matchIds.get(key(next.round, next.position))! : null,
+        nextSlot: next?.slot ?? null,
+        status: (r === 1 && a !== null && b !== null ? "ready" : "waiting") as "ready" | "waiting",
+      };
+    });
+    const inserted = await tx.insert(matches).values(values).returning({ id: matches.id, position: matches.position });
+    for (const m of inserted) matchIds.set(key(r, m.position), m.id);
+  }
+  return roundIds.get(1)!;
+}
+
+/**
+ * Confirma una edición con fase de grupos: genera las fechas (todos contra todos en cada grupo)
+ * y la eliminatoria vacía, que se completa cuando termina la fase de grupos.
+ */
+async function confirmGroupsInTx(tx: Tx, actorId: number | null, t: Tournament) {
+  const id = t.id;
+  const g = t.groupCount ?? 0;
+  const size = t.groupSize ?? 0;
+  const plan = groupPlan({ groupCount: g, groupSize: size, advance: t.groupAdvance ?? 0 });
+  if (!plan.ok) throw new AppError("INVALID_GROUPS", plan.reason);
+  const { list, slots } = await readSlots(tx, t);
+  if (list.length !== plan.plan.entrants) {
+    throw new AppError("BRACKET_INCOMPLETE", `La fase de grupos es para ${plan.plan.entrants} stickers y hay ${list.length} inscriptos.`);
+  }
+  if (slots.length !== plan.plan.entrants || slots.some((s) => s === null)) {
+    throw new AppError("BRACKET_INCOMPLETE", "Faltan ubicar stickers en los grupos. Sorteá o ubicalos a mano.");
+  }
+  const [{ voters }] = await tx
+    .select({ voters: sql<number>`count(*)::int` })
+    .from(tournamentVoters)
+    .where(eq(tournamentVoters.tournamentId, id));
+  if (voters === 0) throw new AppError("NO_VOTERS", "El padrón está vacío: agregá a quienes votan.");
+
+  const days = roundRobin(size);
+  for (const [d, day] of days.entries()) {
+    const [r] = await tx.insert(rounds).values({ tournamentId: id, number: d + 1, name: `Fecha ${d + 1}`, stage: "group" }).returning();
+    let position = 0;
+    const values = [];
+    for (let gi = 0; gi < g; gi++) {
+      for (const [i, j] of day) {
+        values.push({
+          tournamentId: id,
+          roundId: r.id,
+          position: position++,
+          groupIndex: gi,
+          entryAId: slots[gi * size + i],
+          entryBId: slots[gi * size + j],
+          status: "ready" as const,
+        });
+      }
+    }
+    await tx.insert(matches).values(values);
+  }
+  await createKnockout(tx, id, roundSpecs(plan.plan.knockoutSize), days.length, null);
+
+  const now = new Date();
+  await tx.update(tournaments).set({ status: "ready", confirmedAt: now }).where(eq(tournaments.id, id));
+  await audit(tx, {
+    actorId,
+    action: "tournament.confirm",
+    entityType: "tournament",
+    entityId: id,
+    tournamentId: id,
+    after: { format: "groups", groups: g, size, advance: t.groupAdvance, entries: list.length, seed: t.drawSeed },
   });
 }
 

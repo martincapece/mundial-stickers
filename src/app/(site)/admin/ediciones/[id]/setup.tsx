@@ -13,6 +13,7 @@ import {
   unplaceSlotAction,
 } from "@/app/actions/admin";
 import { Avatar, StickerImg } from "@/components/ui";
+import { groupLetter } from "@/domain/groups";
 import { bracketSizeFor, isPreliminary, MAX_ENTRIES, MIN_ENTRIES, roundName, roundSpecs, shortRoundName } from "@/domain/bracket";
 
 function useAction() {
@@ -40,6 +41,7 @@ export function EntriesPicker({
   stickers,
   selected,
   drawnSize = null,
+  groupsNeed = null,
   live = false,
 }: {
   tournamentId: number;
@@ -47,6 +49,8 @@ export function EntriesPicker({
   selected: number[];
   /** Tamaño del bracket ya armado (null = todavía no se sorteó ni se ubicó a nadie). */
   drawnSize?: number | null;
+  /** Fase de grupos: cuántos stickers hacen falta exactos (grupos × tamaño). */
+  groupsNeed?: number | null;
   /** El bracket ya está confirmado y visible: los cambios se ven al instante. */
   live?: boolean;
 }) {
@@ -62,7 +66,8 @@ export function EntriesPicker({
   );
   const hiddenCount = stickers.length - eligible.length;
   const inScope = (s: (typeof stickers)[number]) =>
-    scope === "all" || (scope === "mine" ? s.editionId === tournamentId : scope === "free" ? s.editionId === null && !s.special : s.special);
+    scope === "all" ||
+    (scope === "mine" ? s.editionId === tournamentId : scope === "free" ? s.editionId === null && !s.special : s.special);
   const list = useMemo(
     () => eligible.filter((s) => inScope(s) && s.name.toLowerCase().includes(q.toLowerCase())),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -70,7 +75,7 @@ export function EntriesPicker({
   );
   const n = sel.size;
   const size = n >= MIN_ENTRIES && n <= MAX_ENTRIES ? bracketSizeFor(n) : null;
-  const resize = drawnSize !== null && size !== null && size !== drawnSize;
+  const resize = !groupsNeed && drawnSize !== null && size !== null && size !== drawnSize;
   const added = [...sel].filter((id) => !selected.includes(id)).length;
   const toggle = (id: number) =>
     setSel((prev) => {
@@ -84,14 +89,24 @@ export function EntriesPicker({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-full bg-accent/15 px-3 py-1 font-bold text-accent">{n} inscriptos</span>
-        {size ? (
+        {groupsNeed ? (
+          <span className={n === groupsNeed ? "text-muted" : "font-medium text-warning"}>
+            {n === groupsNeed
+              ? "Justo para los grupos"
+              : n < groupsNeed
+                ? `Faltan ${groupsNeed - n} para completar los grupos (${groupsNeed})`
+                : `Sobran ${n - groupsNeed}: los grupos son para ${groupsNeed}`}
+          </span>
+        ) : size ? (
           <span className="text-muted">
             {isPreliminary(size, n)
               ? `Ronda previa de ${n - size / 2} cruces · ${size - n} pasan directo a ${shortRoundName(roundName(size / 2))} · ${roundSpecs(size).length} rondas`
               : `Bracket de ${size} · ${roundSpecs(size).length} rondas · ${size - n} BYE`}
           </span>
         ) : (
-          <span className="text-muted">Mínimo {MIN_ENTRIES}, máximo {MAX_ENTRIES}</span>
+          <span className="text-muted">
+            Mínimo {MIN_ENTRIES}, máximo {MAX_ENTRIES}
+          </span>
         )}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -126,7 +141,8 @@ export function EntriesPicker({
         ))}
         {hiddenCount > 0 && (
           <span className="text-xs text-faint">
-            {hiddenCount} {hiddenCount === 1 ? "sticker ya jugó" : "stickers ya jugaron"} otra edición y no {hiddenCount === 1 ? "aparece" : "aparecen"}.
+            {hiddenCount} {hiddenCount === 1 ? "sticker ya jugó" : "stickers ya jugaron"} otra edición y no{" "}
+            {hiddenCount === 1 ? "aparece" : "aparecen"}.
           </span>
         )}
       </div>
@@ -157,7 +173,11 @@ export function EntriesPicker({
           className="btn-primary"
           disabled={!dirty || pending}
           onClick={() => {
-            if (resize && !confirm(`Con ${n} stickers el bracket pasa de ${drawnSize} a ${size} lugares, así que se sortea todo de nuevo. ¿Seguir?`)) return;
+            if (
+              resize &&
+              !confirm(`Con ${n} stickers el bracket pasa de ${drawnSize} a ${size} lugares, así que se sortea todo de nuevo. ¿Seguir?`)
+            )
+              return;
             run(() => setEntriesAction(tournamentId, [...sel]));
           }}
         >
@@ -227,7 +247,12 @@ export function VotersPicker({
         })}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary" disabled={!dirty || pending} onClick={() => run(() => setVotersAction(tournamentId, [...sel]))}>
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={!dirty || pending}
+          onClick={() => run(() => setVotersAction(tournamentId, [...sel]))}
+        >
           Guardar padrón
         </button>
         <Msg msg={msg} />
@@ -248,6 +273,7 @@ export function BracketEditor({
   drawMethod,
   seed,
   live = false,
+  groupSize,
 }: {
   tournamentId: number;
   size: number;
@@ -257,13 +283,15 @@ export function BracketEditor({
   seed: string | null;
   /** Bracket ya confirmado: se puede intercambiar y volver a sortear, y se ve al instante. */
   live?: boolean;
+  /** Fase de grupos: los lugares se muestran por grupo (de este tamaño), sin BYE. */
+  groupSize?: number;
 }) {
   const [selected, setSelected] = useState<{ kind: "slot"; slot: number } | { kind: "entry"; id: number } | null>(null);
   const { pending, msg, run } = useAction();
   const byId = new Map(entries.map((e) => [e.id, e]));
   const placed = new Set(slots.filter((s): s is number => s !== null));
   const unplaced = entries.filter((e) => !placed.has(e.id));
-  const byes = size - entries.length;
+  const byes = groupSize ? 0 : size - entries.length;
   const emptySlots = slots.filter((s) => s === null).length;
 
   function tapSlot(slot: number) {
@@ -292,7 +320,11 @@ export function BracketEditor({
         type="button"
         onClick={() => tapSlot(slot)}
         className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
-          on ? "bg-accent text-on-accent" : e ? "bg-surface-2 hover:bg-surface-3" : "border border-dashed border-line text-faint hover:border-accent/50"
+          on
+            ? "bg-accent text-on-accent"
+            : e
+              ? "bg-surface-2 hover:bg-surface-3"
+              : "border border-dashed border-line text-faint hover:border-accent/50"
         }`}
       >
         {e ? (
@@ -301,7 +333,7 @@ export function BracketEditor({
             <span className="truncate font-semibold">{e.name}</span>
           </>
         ) : (
-          <span className="px-1 py-1.5 text-xs font-bold">BYE / vacío</span>
+          <span className="px-1 py-1.5 text-xs font-bold">{groupSize ? "Vacío" : "BYE / vacío"}</span>
         )}
       </button>
     );
@@ -345,9 +377,11 @@ export function BracketEditor({
           ? selected.kind === "entry"
             ? "Ahora tocá el lugar donde va."
             : "Tocá otro lugar para intercambiarlos."
-          : live
-            ? "Tocá un sticker y después otro para intercambiarlos. Se ve al instante en el bracket publicado."
-            : "Tocá un lugar y después otro para intercambiarlos. Los lugares vacíos son BYE (pasa directo)."}{" "}
+          : groupSize
+            ? `Tocá un sticker y después otro para intercambiarlos, también entre grupos.${live ? " Se ve al instante." : ""}`
+            : live
+              ? "Tocá un sticker y después otro para intercambiarlos. Se ve al instante en el bracket publicado."
+              : "Tocá un lugar y después otro para intercambiarlos. Los lugares vacíos son BYE (pasa directo)."}{" "}
         {byes > 0 && `Este bracket tiene ${byes} BYE.`}
       </p>
 
@@ -373,22 +407,33 @@ export function BracketEditor({
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[pairs.slice(0, half / 2), pairs.slice(half / 2)].map((group, gi) => (
-          <div key={gi} className="space-y-2">
-            <div className="text-xs font-bold text-faint">{gi === 0 ? "Mitad izquierda" : "Mitad derecha"}</div>
-            {group.map((p) => (
-              <div key={p} className="flex items-center gap-2 rounded-xl bg-surface p-2 ring-1 ring-line">
-                <span className="w-6 text-center text-xs font-bold text-faint">{p + 1}</span>
-                <div className="grid min-w-0 flex-1 gap-1.5">
-                  {slotBtn(2 * p)}
-                  {slotBtn(2 * p + 1)}
+      {groupSize ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: Math.floor(size / groupSize) }, (_, g) => (
+            <div key={g} className="rounded-xl bg-surface p-2 ring-1 ring-line">
+              <div className="mb-1.5 px-1 text-xs font-bold text-faint">Grupo {groupLetter(g)}</div>
+              <div className="grid gap-1.5">{Array.from({ length: groupSize }, (_, i) => slotBtn(g * groupSize + i))}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {[pairs.slice(0, half / 2), pairs.slice(half / 2)].map((group, gi) => (
+            <div key={gi} className="space-y-2">
+              <div className="text-xs font-bold text-faint">{gi === 0 ? "Mitad izquierda" : "Mitad derecha"}</div>
+              {group.map((p) => (
+                <div key={p} className="flex items-center gap-2 rounded-xl bg-surface p-2 ring-1 ring-line">
+                  <span className="w-6 text-center text-xs font-bold text-faint">{p + 1}</span>
+                  <div className="grid min-w-0 flex-1 gap-1.5">
+                    {slotBtn(2 * p)}
+                    {slotBtn(2 * p + 1)}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
       <Msg msg={msg} />
       {emptySlots > byes && <p className="text-sm text-accent">Faltan ubicar stickers antes de confirmar.</p>}
     </div>

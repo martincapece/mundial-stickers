@@ -5,6 +5,7 @@ import { entries, matches, rounds, tournaments, tournamentVoters, votes, type Ma
 import { THIRD_PLACE_NAME } from "@/domain/bracket";
 import { planResultChange, type CascadePlan } from "@/domain/cascade";
 import { canLaunch, canPublish, type MatchStatus } from "@/domain/lifecycle";
+import { groupStage, knockoutSlots } from "@/domain/groups";
 import { computeStandings } from "@/domain/standings";
 import { outcomeOf, shouldAutoClose } from "@/domain/tally";
 import { AppError } from "@/lib/errors";
@@ -67,6 +68,14 @@ async function closeMatch(tx: Tx, m: Match, voters: number, by: "auto" | "admin"
   const { a, b } = await countVotes(tx, m);
   const outcome = outcomeOf(a, b, voters);
   const now = new Date();
+  if (m.groupIndex !== null && outcome.kind === "tie") {
+    // Fase de grupos: un empate es empate (1 punto para cada uno).
+    await tx
+      .update(matches)
+      .set({ status: "decided", votesA: a, votesB: b, closedBy: by, closedAt: now, decidedAt: now, winnerEntryId: null, resolution: "votes" })
+      .where(eq(matches.id, m.id));
+    return;
+  }
   if (outcome.kind === "winner") {
     await tx
       .update(matches)
@@ -140,12 +149,21 @@ export async function closeRound(actorId: number, roundId: number) {
  * y elige al ganador en el mismo paso. El conteo queda exactamente con los votos que
  * hubo hasta ese momento (si iba 5-0, queda 5-0). El resto de la ronda sigue abierta.
  */
-export async function sentenceMatch(actorId: number, matchId: number, winnerEntryId: number) {
+function checkWinner(m: Match, winnerEntryId: number | null) {
+  if (winnerEntryId === null) {
+    if (m.groupIndex === null) throw new AppError("NO_DRAW", "En la eliminatoria no hay empate: elegí un ganador.");
+    return;
+  }
+  if (winnerEntryId !== m.entryAId && winnerEntryId !== m.entryBId) throw new AppError("INVALID_ENTRY", "Ese sticker no juega este cruce.");
+}
+
+/** winnerEntryId null = empate (sólo en la fase de grupos). */
+export async function sentenceMatch(actorId: number, matchId: number, winnerEntryId: number | null) {
   await db.transaction(async (tx) => {
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).limit(1).for("update");
     if (!m) throw new AppError("NOT_FOUND", "No existe el cruce.");
     if (m.status !== "open") throw new AppError("NOT_OPEN", "Este cruce no está abierto.");
-    if (winnerEntryId !== m.entryAId && winnerEntryId !== m.entryBId) throw new AppError("INVALID_ENTRY", "Ese sticker no juega este cruce.");
+    checkWinner(m, winnerEntryId);
     const { a, b } = await countVotes(tx, m);
     const now = new Date();
     await tx
@@ -173,14 +191,14 @@ export async function sentenceMatch(actorId: number, matchId: number, winnerEntr
 }
 
 /** El admin elige al ganador de un cruce cerrado (en espera, o para corregir uno decidido sin publicar). */
-export async function decideMatch(actorId: number, matchId: number, winnerEntryId: number) {
+export async function decideMatch(actorId: number, matchId: number, winnerEntryId: number | null) {
   await db.transaction(async (tx) => {
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).limit(1).for("update");
     if (!m) throw new AppError("NOT_FOUND", "No existe el cruce.");
     if (m.status !== "pending_decision" && m.status !== "decided") {
       throw new AppError("NOT_PENDING", "Este cruce no está esperando una decisión.");
     }
-    if (winnerEntryId !== m.entryAId && winnerEntryId !== m.entryBId) throw new AppError("INVALID_ENTRY", "Ese sticker no juega este cruce.");
+    checkWinner(m, winnerEntryId);
     await tx
       .update(matches)
       .set({ status: "decided", winnerEntryId, resolution: "admin", decidedAt: new Date() })
@@ -296,7 +314,7 @@ async function syncCompletion(tx: Tx, tournamentId: number, actorId: number) {
     .select({ match: matches, round: rounds })
     .from(matches)
     .innerJoin(rounds, eq(rounds.id, matches.roundId))
-    .where(eq(matches.tournamentId, tournamentId));
+    .where(and(eq(matches.tournamentId, tournamentId), eq(rounds.stage, "knockout")));
   const finalNumber = Math.max(...all.filter((x) => !x.round.isThirdPlace).map((x) => x.round.number));
   const final = all.find((x) => !x.round.isThirdPlace && x.round.number === finalNumber)?.match;
   const third = all.find((x) => x.round.isThirdPlace)?.match;
@@ -486,6 +504,8 @@ async function buildPlan(tx: Tx, matchId: number, newWinner: number): Promise<{ 
 }
 
 export async function previewResultChange(matchId: number, newWinner: number) {
+  const [gm] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+  if (gm?.groupIndex !== null && gm?.groupIndex !== undefined) return { requiresConfirmation: false, affected: [] };
   return db.transaction(async (tx) => {
     const { plan } = await buildPlan(tx, matchId, newWinner);
     const ids = plan.updates.filter((u) => u.reset).map((u) => u.matchId);
@@ -502,6 +522,8 @@ export async function previewResultChange(matchId: number, newWinner: number) {
 
 export async function changeResult(actorId: number, matchId: number, newWinner: number, reason: string, confirmCascade: boolean) {
   if (!reason.trim()) throw new AppError("REASON_REQUIRED", "Contá por qué se cambia el resultado.");
+  const [gm] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+  if (gm?.groupIndex !== null && gm?.groupIndex !== undefined) return changeGroupResult(actorId, gm, newWinner, reason);
   await db.transaction(async (tx) => {
     const { plan, match } = await buildPlan(tx, matchId, newWinner);
     await loadTournament(tx, match.tournamentId, true);
@@ -550,5 +572,105 @@ export async function changeResult(actorId: number, matchId: number, newWinner: 
       reason: reason.trim(),
     });
     await syncCompletion(tx, match.tournamentId, actorId);
+  });
+}
+
+/* ───────────────────────── Fase de grupos ───────────────────────── */
+
+async function knockoutBuilt(tx: Tx, tournamentId: number) {
+  const [first] = await tx
+    .select({ id: matches.id })
+    .from(matches)
+    .innerJoin(rounds, eq(rounds.id, matches.roundId))
+    .where(and(eq(matches.tournamentId, tournamentId), eq(rounds.stage, "knockout"), sql`${matches.entryAId} is not null`))
+    .limit(1);
+  return Boolean(first);
+}
+
+/** Corrige un resultado publicado de la fase de grupos. Sólo antes de armar la eliminatoria. */
+async function changeGroupResult(actorId: number, m: Match, newWinner: number | null, reason: string) {
+  await db.transaction(async (tx) => {
+    await loadTournament(tx, m.tournamentId, true);
+    if (await knockoutBuilt(tx, m.tournamentId)) {
+      throw new AppError("KNOCKOUT_BUILT", "La eliminatoria ya está armada: los resultados de los grupos ya no se cambian.");
+    }
+    checkWinner(m, newWinner);
+    await tx.update(matches).set({ winnerEntryId: newWinner, resolution: "admin", decidedAt: new Date() }).where(eq(matches.id, m.id));
+    await audit(tx, {
+      actorId,
+      action: "match.change_result",
+      entityType: "match",
+      entityId: m.id,
+      tournamentId: m.tournamentId,
+      before: { winnerEntryId: m.winnerEntryId },
+      after: { winnerEntryId: newWinner },
+      reason: reason.trim(),
+    });
+  });
+}
+
+/** El estado de la fase de grupos de una edición (tablas, clasificados, empates a resolver). */
+export async function loadGroupStage(tx: Tx | typeof db, tournamentId: number) {
+  const t = await loadTournament(tx as Tx, tournamentId);
+  if (t.format !== "groups") throw new AppError("NOT_GROUPS", "Esta edición no tiene fase de grupos.");
+  const config = { groupCount: t.groupCount ?? 0, groupSize: t.groupSize ?? 0, advance: t.groupAdvance ?? 0 };
+  const [list, ms] = await Promise.all([
+    tx.select({ id: entries.id, slot: entries.slot, groupTiebreak: entries.groupTiebreak }).from(entries).where(eq(entries.tournamentId, tournamentId)),
+    tx.select().from(matches).where(and(eq(matches.tournamentId, tournamentId), sql`${matches.groupIndex} is not null`)),
+  ]);
+  return { t, config, stage: groupStage(config, list, ms) };
+}
+
+/** El admin ordena a los que quedaron empatados en todo (el primero de la lista queda arriba). */
+export async function setGroupTiebreak(actorId: number, tournamentId: number, orderedEntryIds: number[]) {
+  await db.transaction(async (tx) => {
+    await loadTournament(tx, tournamentId, true);
+    if (await knockoutBuilt(tx, tournamentId)) throw new AppError("KNOCKOUT_BUILT", "La eliminatoria ya está armada.");
+    const own = await tx.select({ id: entries.id }).from(entries).where(and(eq(entries.tournamentId, tournamentId), inArray(entries.id, orderedEntryIds)));
+    if (own.length !== orderedEntryIds.length) throw new AppError("INVALID", "Esos stickers no son de esta edición.");
+    for (const [i, id] of orderedEntryIds.entries()) await tx.update(entries).set({ groupTiebreak: i + 1 }).where(eq(entries.id, id));
+    await audit(tx, { actorId, action: "groups.tiebreak", entityType: "tournament", entityId: tournamentId, tournamentId, after: { order: orderedEntryIds } });
+  });
+}
+
+/**
+ * Arma la eliminatoria con los clasificados de la fase de grupos: primeros, segundos y (si
+ * hacen falta) los mejores terceros, cruzados para que dos del mismo grupo no se crucen en la
+ * primera ronda. Se puede volver a armar mientras la primera ronda de la eliminatoria no arrancó.
+ */
+export async function buildKnockout(actorId: number, tournamentId: number) {
+  await db.transaction(async (tx) => {
+    await loadTournament(tx, tournamentId, true);
+    const { stage } = await loadGroupStage(tx, tournamentId);
+    if (!stage.finished) throw new AppError("GROUPS_NOT_DONE", "Primero publicá todas las fechas de la fase de grupos.");
+    if (!stage.plan) throw new AppError("INVALID_GROUPS", "La configuración de grupos no es válida.");
+    if (stage.ties.length) throw new AppError("UNRESOLVED_TIE", "Hay empates en todo que tenés que ordenar antes de armar la llave.");
+    const [first] = await tx
+      .select({ round: rounds })
+      .from(rounds)
+      .where(and(eq(rounds.tournamentId, tournamentId), eq(rounds.stage, "knockout"), eq(rounds.isThirdPlace, false)))
+      .orderBy(asc(rounds.number))
+      .limit(1);
+    const firstMatches = await roundMatches(tx, first.round.id, true);
+    if (firstMatches.some((m) => m.status !== "waiting" && m.status !== "ready")) {
+      throw new AppError("KNOCKOUT_STARTED", "La eliminatoria ya arrancó.");
+    }
+    const slots = knockoutSlots(stage.qualified, stage.plan.knockoutSize);
+    for (const m of firstMatches) {
+      const a = slots[2 * m.position]?.entryId ?? null;
+      const b = slots[2 * m.position + 1]?.entryId ?? null;
+      await tx
+        .update(matches)
+        .set({ entryAId: a, entryBId: b, status: a !== null && b !== null ? "ready" : "waiting" })
+        .where(eq(matches.id, m.id));
+    }
+    await audit(tx, {
+      actorId,
+      action: "groups.build_knockout",
+      entityType: "tournament",
+      entityId: tournamentId,
+      tournamentId,
+      after: { qualified: stage.qualified.map((q) => q.entryId) },
+    });
   });
 }

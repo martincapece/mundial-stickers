@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BracketViewer } from "@/components/bracket/bracket-viewer";
 import { RoundTabs, ViewSwitch } from "@/components/bracket/bracket-views";
+import { GroupTables } from "@/components/group-tables";
 import { BracketPoster, posterSize } from "@/components/bracket/poster";
 import { RoundMatches } from "@/components/match-card";
 import { Confetti, Podium } from "@/components/podium";
@@ -161,6 +162,12 @@ export default async function MundialPage({ params }: PageProps<"/mundial/[slug]
         </div>
       )}
 
+      {view.groups && (
+        <section className="mb-6">
+          <h2 className="display mb-3 text-2xl">Fase de grupos</h2>
+          <GroupTables groups={view.groups} entries={view.entries} />
+        </section>
+      )}
       <ViewSwitch list={list} poster={poster} />
     </div>
   );

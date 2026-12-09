@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db/client";
+import { groupStage, type GroupConfig } from "@/domain/groups";
 import {
   auditLog,
   entries,
@@ -41,6 +42,8 @@ export type MatchView = {
   id: number;
   roundId: number;
   position: number;
+  /** Fase de grupos: el grupo (0 = A); null en la eliminatoria. */
+  groupIndex: number | null;
   status: MatchStatus;
   isBye: boolean;
   a: EntryView | null;
@@ -63,16 +66,26 @@ export type RoundView = {
   id: number;
   number: number;
   name: string;
+  /** group = fecha de la fase de grupos · knockout = ronda de la eliminatoria. */
+  stage: "group" | "knockout";
   isThirdPlace: boolean;
   status: RoundStatus;
   matches: MatchView[];
 };
 
+export type GroupsView = ReturnType<typeof groupStage> & { config: GroupConfig };
+
 export type TournamentView = {
   tournament: Tournament;
   rounds: RoundView[];
-  /** Rondas regulares (sin el 3.er puesto), en orden. */
+  /** Rondas regulares (sin el 3.er puesto), en orden: las fechas de grupos y después la eliminatoria. */
   mainRounds: RoundView[];
+  /** Sólo la eliminatoria (sin el 3.er puesto): lo que dibuja el bracket. */
+  knockoutRounds: RoundView[];
+  /** Las fechas de la fase de grupos (vacío en una eliminatoria directa). */
+  groupRounds: RoundView[];
+  /** Tablas de la fase de grupos (sólo con resultados publicados); null si no tiene grupos. */
+  groups: GroupsView | null;
   thirdPlace: RoundView | null;
   voterCount: number;
   isVoter: boolean;
@@ -88,6 +101,7 @@ const entryCols = {
   png: stickerImages.urlPng,
   finalPosition: entries.finalPosition,
   slot: entries.slot,
+  groupTiebreak: entries.groupTiebreak,
 };
 
 export async function getTournamentEntries(tournamentId: number) {
@@ -197,6 +211,7 @@ export function buildTournamentView(
       id: m.id,
       roundId: m.roundId,
       position: m.position,
+      groupIndex: m.groupIndex,
       status: m.status,
       isBye: m.isBye,
       a: m.entryAId !== null ? (entryById.get(m.entryAId) ?? null) : null,
@@ -219,6 +234,7 @@ export function buildTournamentView(
       id: r.id,
       number: r.number,
       name: r.name,
+      stage: r.stage,
       isThirdPlace: r.isThirdPlace,
       status: roundStatus(ms.map((m) => m.status)),
       matches: ms,
@@ -229,6 +245,15 @@ export function buildTournamentView(
     tournament: t,
     rounds: roundViews,
     mainRounds: roundViews.filter((r) => !r.isThirdPlace),
+    knockoutRounds: roundViews.filter((r) => !r.isThirdPlace && r.stage === "knockout"),
+    groupRounds: roundViews.filter((r) => r.stage === "group"),
+    groups:
+      t.format === "groups" && t.groupCount && t.groupSize
+        ? (() => {
+            const config = { groupCount: t.groupCount, groupSize: t.groupSize, advance: t.groupAdvance ?? 0 };
+            return { config, ...groupStage(config, entryRows, matchRows) };
+          })()
+        : null,
     thirdPlace: roundViews.find((r) => r.isThirdPlace) ?? null,
     voterCount: voterIds.length,
     isVoter: viewer ? voterIds.includes(viewer.id) : false,

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MatchCard } from "@/components/match-card";
 import { matchNumber } from "@/domain/bracket";
+import { groupLetter } from "@/domain/groups";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { requireViewer } from "@/lib/auth";
 import { cachedFeaturedTournament, cachedTournamentView } from "@/server/cached";
@@ -58,7 +59,13 @@ export default async function VotePage({ searchParams }: PageProps<"/votar">) {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.map(({ m, round }) => (
-            <MatchCard key={m.id} m={m} label={round.matches.length > 1 ? `${round.name} · ${matchNumber(m, round.matches)}` : round.name} />
+            <MatchCard key={m.id} m={m} label={
+                m.groupIndex !== null
+                  ? `${round.name} · Grupo ${groupLetter(m.groupIndex)}`
+                  : round.matches.length > 1
+                    ? `${round.name} · ${matchNumber(m, round.matches)}`
+                    : round.name
+              } />
           ))}
         </div>
       )}
