@@ -87,6 +87,8 @@ export const tournaments = pgTable("tournaments", {
   liveResults: boolean("live_results").notNull().default(false),
   /** Si está activo, se ve quién votó a quién (cuando el conteo es visible). */
   showVoters: boolean("show_voters").notNull().default(false),
+  /** Cómo se muestra a cada votante en los votos públicos: su nombre (lo elige cada uno) o su usuario. */
+  voterLabel: text("voter_label", { enum: ["name", "username"] }).notNull().default("name"),
   /** Ya no se usa (era el "bracket en vivo", que se sacó). Queda la columna para no migrar la base. */
   liveBracket: boolean("live_bracket").notNull().default(false),
   status: text("status", { enum: ["draft", "ready", "in_progress", "finished", "cancelled"] })

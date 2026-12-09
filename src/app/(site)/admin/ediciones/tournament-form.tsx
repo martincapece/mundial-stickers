@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createTournamentAction, updateTournamentAction } from "@/app/actions/admin";
 
-type Values = { id?: number; name: string; year: number; editionNumber: number | null; description: string | null; liveResults: boolean; showVoters: boolean };
+type Values = { id?: number; name: string; year: number; editionNumber: number | null; description: string | null; liveResults: boolean; showVoters: boolean; voterLabel?: "name" | "username" };
 
 export function TournamentForm({ values, submitLabel = "Guardar" }: { values?: Values; submitLabel?: string }) {
   const [pending, start] = useTransition();
@@ -78,6 +78,21 @@ export function TournamentForm({ values, submitLabel = "Guardar" }: { values?: V
           </span>
         </span>
       </label>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-2 p-3 text-sm">
+        <span className="font-bold">En los votos, mostrar a cada uno por</span>
+        {(
+          [
+            ["name", "Su nombre"],
+            ["username", "Su usuario (@)"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 font-medium">
+            <input type="radio" name="voterLabel" value={value} defaultChecked={(v.voterLabel ?? "name") === value} className="accent-[#f5b301]" />
+            {label}
+          </label>
+        ))}
+        <span className="w-full text-xs text-muted">Si se pusieron nombres de broma, con el usuario se sabe quién es quién.</span>
+      </div>
       {msg && <p className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</p>}
       <button className="btn-primary" disabled={pending}>
         {pending ? "Guardando…" : submitLabel}

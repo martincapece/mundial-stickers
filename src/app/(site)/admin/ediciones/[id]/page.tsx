@@ -96,7 +96,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
 
   const settings = (
     <TournamentForm
-      values={{ id: t.id, name: t.name, year: t.year, editionNumber: t.editionNumber, description: t.description, liveResults: t.liveResults, showVoters: t.showVoters }}
+      values={{ id: t.id, name: t.name, year: t.year, editionNumber: t.editionNumber, description: t.description, liveResults: t.liveResults, showVoters: t.showVoters, voterLabel: t.voterLabel }}
     />
   );
 
@@ -192,7 +192,7 @@ export default async function EditionPage({ params }: PageProps<"/admin/edicione
   const editable = t.kind === "played" && t.status === "ready";
   const [view, participation, origin, editStickers, editEntries] = await Promise.all([
     getTournamentView(t, admin),
-    getParticipation(t.id),
+    getParticipation(t.id, t.voterLabel),
     originOf(),
     editable ? listStickers({ sort: "name" }) : Promise.resolve([]),
     editable ? getTournamentEntries(t.id) : Promise.resolve([]),

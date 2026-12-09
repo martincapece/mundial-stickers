@@ -402,6 +402,19 @@ describe("votos públicos", () => {
     const pub = await read(null);
     expect(pub.votersA?.map((v) => v.id)).toEqual([voters[1]]);
     expect(pub.votersB?.map((v) => v.id)).toEqual([voters[2]]);
+    expect(pub.votersA?.[0].name).toBe("P1");
+
+    // El admin elige mostrar el usuario en vez del nombre (si se pusieron nombres de broma).
+    await tour.updateTournament(adminId, t.id, {
+      name: "Públicos",
+      year: 2030,
+      editionNumber: null,
+      description: null,
+      liveResults: false,
+      showVoters: true,
+      voterLabel: "username",
+    });
+    expect((await read(null)).votersA?.[0].name).toBe("@p1");
 
     // Con la opción apagada, aunque esté publicado, no hay nombres.
     await tour.updateTournament(adminId, t.id, { name: "Públicos", year: 2030, editionNumber: null, description: null, liveResults: false, showVoters: false });

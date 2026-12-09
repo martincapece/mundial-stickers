@@ -51,6 +51,8 @@ export type TournamentInput = {
   liveResults: boolean;
   /** Mostrar quién votó a quién. */
   showVoters?: boolean;
+  /** Cómo se muestra a cada votante: nombre o usuario. */
+  voterLabel?: "name" | "username";
   /** Edición anterior cargada cruce por cruce (sin votación). */
   historical?: boolean;
 };
@@ -74,6 +76,7 @@ export async function createTournament(actorId: number, input: TournamentInput) 
         description: input.description,
         liveResults: input.historical ? false : input.liveResults,
         showVoters: input.historical ? false : Boolean(input.showVoters),
+        voterLabel: input.voterLabel ?? "name",
         kind: input.historical ? "historical_detailed" : "played",
       })
       .returning();
@@ -105,6 +108,7 @@ export async function updateTournament(actorId: number, id: number, input: Tourn
         description: input.description,
         liveResults: input.liveResults,
         showVoters: Boolean(input.showVoters),
+        voterLabel: input.voterLabel ?? t.voterLabel,
       })
       .where(eq(tournaments.id, id));
     await audit(tx, {

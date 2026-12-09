@@ -137,6 +137,7 @@ function tournamentInput(formData: FormData): tour.TournamentInput {
     description: optStr(formData, "description"),
     liveResults: formData.get("liveResults") === "on",
     showVoters: formData.get("showVoters") === "on",
+    voterLabel: formData.get("voterLabel") === "username" ? "username" : "name",
     historical: formData.get("historical") === "on",
   };
 }

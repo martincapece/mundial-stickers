@@ -133,7 +133,7 @@ export async function loadTournamentData(t: Tournament) {
             matchId: votes.matchId,
             entryId: votes.entryId,
             id: people.id,
-            name: people.displayName,
+            name: t.voterLabel === "username" ? sql<string>`coalesce('@' || ${people.username}, ${people.displayName})` : people.displayName,
             color: people.avatarColor,
             emoji: people.avatarEmoji,
           })
@@ -264,9 +264,14 @@ export const getFeaturedTournament = cache(async () => {
 });
 
 /** Admin: quiénes votaron cada cruce abierto (nunca por quién). */
-export async function getParticipation(tournamentId: number) {
+export async function getParticipation(tournamentId: number, label: "name" | "username" = "name") {
   const voters = await db
-    .select({ id: people.id, name: people.displayName, color: people.avatarColor, emoji: people.avatarEmoji })
+    .select({
+      id: people.id,
+      name: label === "username" ? sql<string>`coalesce('@' || ${people.username}, ${people.displayName})` : people.displayName,
+      color: people.avatarColor,
+      emoji: people.avatarEmoji,
+    })
     .from(tournamentVoters)
     .innerJoin(people, eq(people.id, tournamentVoters.personId))
     .where(eq(tournamentVoters.tournamentId, tournamentId))

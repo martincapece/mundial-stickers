@@ -1,0 +1,1 @@
+ALTER TABLE "tournaments" ADD COLUMN "voter_label" text DEFAULT 'name' NOT NULL;
