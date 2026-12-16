@@ -26,6 +26,12 @@ export type PosterPalette = {
   trophy: string;
   /** Borde blanco troquelado alrededor del sticker (sólo en la web). */
   stickerFilter?: string;
+  /**
+   * Imagen exportable (next/og): ahí cada <img> y cada overflow:hidden se recorta sobre el lienzo
+   * entero (~200 ms cada uno), y con 90 stickers la foto tardaba minutos. Con esto los stickers van
+   * como fondo (cuadrados, ver squarePng en la ruta) y los nombres largos se acortan como texto.
+   */
+  raster?: boolean;
 };
 
 /** Para la web: sigue el modo claro u oscuro. */
@@ -54,6 +60,7 @@ export const IMAGE_PALETTE: PosterPalette = {
   accent: "#10a35b",
   onAccent: "#ffffff",
   trophy: "#b7860b",
+  raster: true,
 };
 
 /** Medidas fijas del póster. */
@@ -77,7 +84,8 @@ const G = {
   preImg: 26,
 };
 
-type Img = (e: EntryView) => string | null;
+/** `dim`: el sticker quedó afuera. En la imagen exportable ya viene apagado (la opacidad también es cara). */
+type Img = (e: EntryView, dim?: boolean) => string | null;
 type Wrap = (m: MatchView, node: ReactNode) => ReactNode;
 
 type Slot = { entry: EntryView | null; votes: number | null; lost: boolean; won: boolean };
@@ -171,8 +179,31 @@ export function posterSize(view: TournamentView) {
   return { width, height };
 }
 
+/** Acorta un nombre para la imagen exportable (en la web lo recorta el CSS). */
+export function shortName(name: string, max: number) {
+  const chars = [...name];
+  return chars.length <= max ? name : `${chars.slice(0, max - 1).join("").trimEnd()}…`;
+}
+
+/** La imagen de un sticker, entera dentro de un cuadrado de `size`. */
+function Picture({ src, size, alt, p }: { src: string; size: number; alt: string; p: PosterPalette }) {
+  if (p.raster) {
+    return <div style={flex({ width: size, height: size, backgroundImage: `url(${src})`, backgroundSize: `${size}px ${size}px`, backgroundRepeat: "no-repeat" })} />;
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      width={size}
+      height={size}
+      alt={alt}
+      style={{ objectFit: "contain", width: size, height: size, ...(p.stickerFilter ? { filter: p.stickerFilter } : {}) }}
+    />
+  );
+}
+
 function Sticker({ entry, size, img, p, dim }: { entry: EntryView | null; size: number; img: Img; p: PosterPalette; dim?: boolean }) {
-  const src = entry ? img(entry) : null;
+  const src = entry ? img(entry, dim) : null;
   if (!src) {
     // Lugar a definir: un círculo punteado, chico, para que se entienda que falta.
     const d = Math.round(size * 0.55);
@@ -183,15 +214,8 @@ function Sticker({ entry, size, img, p, dim }: { entry: EntryView | null; size: 
     );
   }
   return (
-    <div style={flex({ width: size, height: size, alignItems: "center", justifyContent: "center", flexShrink: 0, opacity: dim ? 0.32 : 1 })}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        width={size}
-        height={size}
-        alt={entry?.name ?? ""}
-        style={{ objectFit: "contain", width: size, height: size, ...(p.stickerFilter ? { filter: p.stickerFilter } : {}) }}
-      />
+    <div style={flex({ width: size, height: size, alignItems: "center", justifyContent: "center", flexShrink: 0, ...(dim && !p.raster ? { opacity: 0.32 } : {}) })}>
+      <Picture src={src} size={size} alt={entry?.name ?? ""} p={p} />
     </div>
   );
 }
@@ -242,8 +266,8 @@ function Leaf({
 }) {
   const name = s.entry ? s.entry.name : waiting ? "A definir" : "Pasa directo";
   return (
-    <div style={flex({ height: h, alignItems: "center", flexDirection: mirror ? "row-reverse" : "row", gap: 6, opacity: s.lost ? 0.42 : 1 })}>
-      {s.entry || waiting ? <Sticker entry={s.entry} size={size} img={img} p={p} /> : <div style={flex({ width: size })} />}
+    <div style={flex({ height: h, alignItems: "center", flexDirection: mirror ? "row-reverse" : "row", gap: 6, ...(s.lost && !p.raster ? { opacity: 0.42 } : {}) })}>
+      {s.entry || waiting ? <Sticker entry={s.entry} size={size} img={img} p={p} dim={s.lost && p.raster} /> : <div style={flex({ width: size })} />}
       <div
         style={flex({
           width: G.labelW,
@@ -264,14 +288,13 @@ function Leaf({
             fontSize: 13,
             lineHeight: 1.15,
             fontWeight: 700,
-            color: s.entry ? p.ink : p.muted,
+            color: s.lost && p.raster ? p.connector : s.entry ? p.ink : p.muted,
             justifyContent: mirror ? "flex-end" : "flex-start",
             textAlign: mirror ? "right" : "left",
-            overflow: "hidden",
-            maxHeight: 31,
+            ...(p.raster ? { wordBreak: "break-word" } : { overflow: "hidden", maxHeight: 31 }),
           })}
         >
-          {name}
+          {p.raster ? shortName(name, 30) : name}
         </div>
         <Votes s={s} p={p} style={{ flexShrink: 0 }} />
       </div>
@@ -387,10 +410,10 @@ function Mini({ s, h, mirror, img, p }: { s: Slot; h: number; mirror: boolean; i
         alignItems: "center",
         flexDirection: mirror ? "row-reverse" : "row",
         gap: 4,
-        opacity: s.lost ? 0.42 : 1,
+        ...(s.lost && !p.raster ? { opacity: 0.42 } : {}),
       })}
     >
-      <Sticker entry={s.entry} size={G.preImg} img={img} p={p} />
+      <Sticker entry={s.entry} size={G.preImg} img={img} p={p} dim={s.lost && p.raster} />
       <div
         style={flex({
           flexGrow: 1,
@@ -399,12 +422,12 @@ function Mini({ s, h, mirror, img, p }: { s: Slot; h: number; mirror: boolean; i
           fontSize: 11,
           lineHeight: 1.1,
           fontWeight: s.won ? 800 : 600,
-          color: s.entry ? p.ink : p.muted,
-          overflow: "hidden",
+          color: s.lost && p.raster ? p.connector : s.entry ? p.ink : p.muted,
           whiteSpace: "nowrap",
+          ...(p.raster ? {} : { overflow: "hidden" }),
         })}
       >
-        {s.entry ? s.entry.name : "A definir"}
+        {s.entry ? (p.raster ? shortName(s.entry.name, 17) : s.entry.name) : "A definir"}
       </div>
       {s.votes !== null && s.entry && (
         <div style={flex({ fontSize: 11, fontWeight: 800, color: s.won ? p.accent : p.muted, flexShrink: 0 })}>{String(s.votes)}</div>
@@ -557,14 +580,7 @@ export function BracketPoster({
               })}
             >
               {championSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={championSrc}
-                  width={G.championImg}
-                  height={G.championImg}
-                  alt=""
-                  style={{ objectFit: "contain", width: G.championImg, height: G.championImg, ...(p.stickerFilter ? { filter: p.stickerFilter } : {}) }}
-                />
+                <Picture src={championSrc} size={G.championImg} alt="" p={p} />
               ) : (
                 <div style={flex({ fontSize: 48, fontWeight: 800, color: p.connector })}>?</div>
               )}
